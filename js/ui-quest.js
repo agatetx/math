@@ -1,10 +1,8 @@
-// v58 EXCITING RESCUE-ADVENTURE QUEST!
-// Research-backed preschool quest mechanics (PAW Patrol Rescue World + Sago Mini + Mario Coin Arcs + Quest Kids):
-// - Continuous 4200px scrolling world with TAP-TO-WALK + SUPER JUMP/FLY button (⚡) to grab floating coin arcs!
-// - Growing Rescue Squad: rescue Tsocha/Chaser, Billi/Lusi, and Mom/Dad along the journey so they physically join your party!
-// - 3-Slot Magic Quest Inventory ([💎][🪄][🔑]) that fills as you conquer each obstacle!
-// - Sago Mini cause-and-effect: tapping bushes pops out giggling critters (🐰🐸🦋🐥) that hop across the meadow!
-// - Hero Power Payoff: solving obstacles fires a Rainbow Magic Beam / Dino Roar Shockwave!
+// v59 GROUNDED WALKING RPG ADVENTURE QUEST!
+// Every character (Sparkle, Rexy, Mom, Dad, Grandma Helen, Grandpa Sasha, Tsocha, Billi, Chaser, Lusi)
+// stands SOLIDLY on the scrolling cobblestone-and-grass floor with real contact shadows (ZERO floating circles!).
+// Tap anywhere on the floor to travel, Super Jump (⚡) for star arcs, tap bushes for critters,
+// and interact face-to-face with family & dogs (turning to face each other, waving, cheering, hearts & high-fives)!
 
 import { THEMES } from './config.js';
 import { playSfx, speak, stopSpeaking, playAnimalSound } from './audio.js';
@@ -26,17 +24,16 @@ const QUEST_DATA = {
       'assets/img/quest_uni_3.jpg',
       'assets/img/quest_uni_4.jpg',
     ],
-    // Rescuable party members stationed at each obstacle!
     rescues: [
-      { img: 'assets/img/family_dog_tsocha.png', clip: 'greet_dog', animal: 'dog1', item: '💎' },
-      { img: 'assets/img/family_billi.png', clip: 'fam_dad', animal: 'dog2', item: '🪄' },
-      { img: 'assets/img/family_mom.png', clip: 'fam_mom', animal: 'dog3', item: '🔑' },
+      { img: 'assets/img/cutout_family_dog_tsocha.png', happyImg: 'assets/img/cutout_family_tsocha_jump.png', clip: 'greet_dog', animal: 'dog1', item: '💎', h: 100 },
+      { img: 'assets/img/cutout_family_billi.png', happyImg: 'assets/img/cutout_family_billi_party.png', clip: 'fam_dad', animal: 'dog2', item: '🪄', h: 98 },
+      { img: 'assets/img/cutout_family_mom.png', happyImg: 'assets/img/cutout_family_mom_cheer.png', clip: 'fam_mom', animal: 'dog3', item: '🔑', h: 155 },
     ],
     npcs: [
-      { x: 430, img: 'assets/img/family_mom.png', clip: 'story_uni_intro_2', animal: 'dog1' },
-      { x: 1030, img: 'assets/img/family_mom.png', clip: 'story_uni_ch1_talk', animal: 'dog1' },
-      { x: 1930, img: 'assets/img/family_dad.png', clip: 'story_uni_ch2_talk', animal: 'dog2' },
-      { x: 2830, img: 'assets/img/family_helen.png', clip: 'story_uni_ch3_talk', animal: 'dog3' },
+      { x: 430, img: 'assets/img/cutout_family_mom.png', happyImg: 'assets/img/cutout_family_mom_cheer.png', clip: 'story_uni_intro_2', animal: 'dog1', h: 155 },
+      { x: 1030, img: 'assets/img/cutout_family_mom.png', happyImg: 'assets/img/cutout_family_mom_cheer.png', clip: 'story_uni_ch1_talk', animal: 'dog1', h: 155 },
+      { x: 1930, img: 'assets/img/cutout_family_dad.png', happyImg: 'assets/img/cutout_family_dad_cheer.png', clip: 'story_uni_ch2_talk', animal: 'dog2', h: 162 },
+      { x: 2830, img: 'assets/img/cutout_family_helen.png', happyImg: 'assets/img/cutout_family_helen_clap.png', clip: 'story_uni_ch3_talk', animal: 'dog3', h: 150 },
     ],
     introClip: 'story_uni_intro_1',
     finaleClip: 'story_uni_finale',
@@ -47,6 +44,8 @@ const QUEST_DATA = {
     finaleClosed: '🎁',
     finaleOpen: '👑',
     beamColor: '#f472b6',
+    roadColor: '#f5d0fe',
+    grassColor: '#86efac',
   },
   dino: {
     id: 'dino',
@@ -63,15 +62,15 @@ const QUEST_DATA = {
       'assets/img/quest_dino_4.jpg',
     ],
     rescues: [
-      { img: 'assets/img/family_chaser.png', clip: 'greet_dog', animal: 'dog1', item: '🪨' },
-      { img: 'assets/img/family_lusi.png', clip: 'fam_mom', animal: 'dino_rumble', item: '⚡' },
-      { img: 'assets/img/family_dad.png', clip: 'fam_dad', animal: 'dog2', item: '🔑' },
+      { img: 'assets/img/cutout_family_chaser.png', happyImg: 'assets/img/cutout_family_chaser_jump.png', clip: 'greet_dog', animal: 'dog1', item: '🪨', h: 102 },
+      { img: 'assets/img/cutout_family_lusi.png', happyImg: 'assets/img/cutout_family_lusi_party.png', clip: 'fam_mom', animal: 'dino_rumble', item: '⚡', h: 98 },
+      { img: 'assets/img/cutout_family_dad.png', happyImg: 'assets/img/cutout_family_dad_cheer.png', clip: 'fam_dad', animal: 'dog2', item: '🔑', h: 162 },
     ],
     npcs: [
-      { x: 430, img: 'assets/img/family_dad.png', clip: 'story_dino_intro_2', animal: 'dog1' },
-      { x: 1030, img: 'assets/img/family_dad.png', clip: 'story_dino_ch1_talk', animal: 'dog1' },
-      { x: 1930, img: 'assets/img/family_mom.png', clip: 'story_dino_ch2_talk', animal: 'dino_rumble' },
-      { x: 2830, img: 'assets/img/family_sasha1.png', clip: 'story_dino_ch3_talk', animal: 'dog2' },
+      { x: 430, img: 'assets/img/cutout_family_dad.png', happyImg: 'assets/img/cutout_family_dad_cheer.png', clip: 'story_dino_intro_2', animal: 'dog1', h: 162 },
+      { x: 1030, img: 'assets/img/cutout_family_dad.png', happyImg: 'assets/img/cutout_family_dad_cheer.png', clip: 'story_dino_ch1_talk', animal: 'dog1', h: 162 },
+      { x: 1930, img: 'assets/img/cutout_family_mom.png', happyImg: 'assets/img/cutout_family_mom_cheer.png', clip: 'story_dino_ch2_talk', animal: 'dino_rumble', h: 155 },
+      { x: 2830, img: 'assets/img/cutout_family_sasha1.png', happyImg: 'assets/img/cutout_family_sasha1_cheer.png', clip: 'story_dino_ch3_talk', animal: 'dog2', h: 158 },
     ],
     introClip: 'story_dino_intro_1',
     finaleClip: 'story_dino_finale',
@@ -82,6 +81,8 @@ const QUEST_DATA = {
     finaleClosed: '🥚',
     finaleOpen: '🦖',
     beamColor: '#34d399',
+    roadColor: '#fde68a',
+    grassColor: '#4ade80',
   },
 };
 
@@ -147,18 +148,18 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
   let heroHappyUntil = 0;
   let screenShake = 0;
   let tapMarker = null;
-  let activeNpcIdx = -1;
+  let npcGreetUntil = []; // per-NPC interaction animation timer
   let npcSpoken = new Set();
   let introAnimT = 0;
 
-  // Growing Rescued Party Squad! Each rescued friend follows Hero in an RPG line!
-  let squad = []; // [{ img, x }]
-  let bagItems = []; // ['💎', '🪄', '🔑']
-  let beamAnim = null; // { sx, sy, tx, ty, alpha, color }
+  let squad = []; // [{ img, happyImg, x, h, facing }]
+  let bagItems = [];
+  let beamAnim = null;
+  let floatingEmotes = []; // 💖 🙌 ✨ rising between interacting characters!
 
-  let coins = []; // Floating Mario-style star coin arcs!
-  let bushes = []; // Sago Mini critter pop-out bushes!
-  let critters = []; // Popped-out giggling critters hopping across the meadow!
+  let coins = [];
+  let bushes = [];
+  let critters = [];
   let obstacles = [];
   let activeObstacle = null;
   let finaleTaps = 0;
@@ -199,6 +200,31 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
       .join('');
   }
 
+  function spawnEmotes(wx, wy, icons = ['💖', '🙌', '✨']) {
+    icons.forEach((em, idx) => {
+      floatingEmotes.push({
+        emoji: em,
+        wx: wx + (idx - 1) * 28,
+        wy: wy - 20,
+        vy: -1.8 - Math.random() * 0.8,
+        alpha: 1,
+      });
+    });
+  }
+
+  function triggerNpcInteraction(idx) {
+    const q = QUEST_DATA[qid];
+    const n = q.npcs[idx];
+    npcSpoken.add(idx);
+    npcGreetUntil[idx] = performance.now() + 2600;
+    heroHappyUntil = performance.now() + 1200;
+    lastSpokenPrompt = n.clip;
+    playAnimalSound(n.animal, state.settings.soundEnabled);
+    speak('', { enabled: state.settings.speechEnabled, clipId: n.clip });
+    spawnEmotes((heroX + n.x) / 2, H * 0.78 - 130, ['💖', '🙌', '⭐']);
+    spawnSparks(n.x, H * 0.78 - 70, 14);
+  }
+
   function initWorld() {
     const q = QUEST_DATA[qid];
     imgs = {
@@ -206,16 +232,16 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
       heroIdle: loadImg(q.heroIdle),
       heroHappy: loadImg(q.heroHappy),
       guest: loadImg(q.guestImg),
-      npcs: q.npcs.map((n) => loadImg(n.img)),
-      rescues: q.rescues.map((r) => loadImg(r.img)),
+      npcs: q.npcs.map((n) => ({ idle: loadImg(n.img), happy: loadImg(n.happyImg) })),
+      rescues: q.rescues.map((r) => ({ idle: loadImg(r.img), happy: loadImg(r.happyImg) })),
       party: [
-        loadImg('assets/img/family_mom_cheer.png'),
-        loadImg('assets/img/family_dad_cheer.png'),
-        loadImg('assets/img/family_helen_clap.png'),
-        loadImg('assets/img/family_tsocha_jump.png'),
-        loadImg('assets/img/family_billi_party.png'),
-        loadImg('assets/img/family_chaser_jump.png'),
-        loadImg('assets/img/family_lusi_party.png'),
+        { img: loadImg('assets/img/cutout_family_mom_cheer.png'), h: 145 },
+        { img: loadImg('assets/img/cutout_family_dad_cheer.png'), h: 152 },
+        { img: loadImg('assets/img/cutout_family_helen_clap.png'), h: 140 },
+        { img: loadImg('assets/img/cutout_family_tsocha_jump.png'), h: 92 },
+        { img: loadImg('assets/img/cutout_family_billi_party.png'), h: 90 },
+        { img: loadImg('assets/img/cutout_family_chaser_jump.png'), h: 94 },
+        { img: loadImg('assets/img/cutout_family_lusi_party.png'), h: 90 },
       ],
     };
 
@@ -233,34 +259,24 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
     finaleTaps = 0;
     finaleOpened = false;
     npcSpoken = new Set();
-    activeNpcIdx = -1;
+    npcGreetUntil = q.npcs.map(() => 0);
     flying = [];
     sparks = [];
     dust = [];
     critters = [];
+    floatingEmotes = [];
 
-    // Mario-style floating golden star coin arcs! (Jump or walk through them!)
     coins = [];
     const arcCenters = [660, 1660, 2600, 3440];
     arcCenters.forEach((cx) => {
       for (let k = -2; k <= 2; k++) {
-        coins.push({
-          x: cx + k * 54,
-          yOff: -95 - (2 - Math.abs(k)) * 34, // high arc -> Super Jump grabs them!
-          got: false,
-          phase: k * 0.6,
-        });
+        coins.push({ x: cx + k * 54, yOff: -125 - (2 - Math.abs(k)) * 34, got: false, phase: k * 0.6 });
       }
     });
 
-    // Sago Mini interactive critter bushes!
     const bushXs = [560, 860, 1620, 2540, 3400];
     bushes = bushXs.map((bx, i) => ({
-      x: bx,
-      emoji: q.bushEmojis[i % q.bushEmojis.length],
-      critter: q.critters[i % q.critters.length],
-      found: false,
-      shake: 0,
+      x: bx, emoji: q.bushEmojis[i % q.bushEmojis.length], critter: q.critters[i % q.critters.length], found: false, shake: 0,
     }));
 
     const p0 = makeProblem('add');
@@ -271,13 +287,13 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
       {
         idx: 0, kind: 'bridge', x: 1260, stopX: 1140, prob: p0, placed: 0, cleared: false, clearAnim: 0,
         tokens: Array.from({ length: Math.min(p0.target + 2, 10) }, (_, i) => ({
-          id: i, emoji: q.stoneEmoji, ox: (i % 5) * 76 - 150, oy: Math.floor(i / 5) * 66, used: false, phase: i * 0.7,
+          id: i, emoji: q.stoneEmoji, ox: (i % 5) * 76 - 150, oy: Math.floor(i / 5) * 62, used: false, phase: i * 0.7,
         })),
       },
       {
         idx: 1, kind: 'blocker', x: 2240, stopX: 2040, prob: p1, placed: 0, cleared: false, clearAnim: 0,
         tokens: Array.from({ length: Math.min(p1.target + 2, 10) }, (_, i) => ({
-          id: i, emoji: q.treatEmoji, ox: (i % 5) * 76 - 150, oy: Math.floor(i / 5) * 66, used: false, phase: i * 0.9,
+          id: i, emoji: q.treatEmoji, ox: (i % 5) * 76 - 150, oy: Math.floor(i / 5) * 62, used: false, phase: i * 0.9,
         })),
       },
       {
@@ -295,12 +311,11 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
   }
 
   function doSuperJump() {
-    if (heroJumpY < -10) return; // already airborne
-    heroJumpVy = -20;
-    heroHappyUntil = performance.now() + 700;
-    spawnSparks(heroX, H * 0.66, 16);
+    if (heroJumpY < -10) return;
+    heroJumpVy = -21;
+    heroHappyUntil = performance.now() + 750;
+    spawnSparks(heroX, H * 0.78 - 20, 16);
     playSfx('hop', state.settings.soundEnabled, { themeId: qid });
-    // Also nudge hero slightly forward when super-jumping so it feels like a heroic leap!
     targetX = Math.min(getMaxWalkX(), Math.max(targetX, heroX + facing * 170));
   }
 
@@ -318,9 +333,9 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
 
   function spawnDust(wx, wy) {
     dust.push({
-      wx: wx + (Math.random() - 0.5) * 16, wy,
-      vx: -facing * (1 + Math.random() * 1.4), vy: -0.6 - Math.random() * 1.0,
-      r: 7 + Math.random() * 9, alpha: 0.55,
+      wx: wx + (Math.random() - 0.5) * 14, wy,
+      vx: -facing * (1 + Math.random() * 1.4), vy: -0.6 - Math.random() * 0.9,
+      r: 6 + Math.random() * 8, alpha: 0.55,
     });
   }
 
@@ -336,27 +351,32 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
     ob.cleared = true;
     activeObstacle = null;
     heroHappyUntil = performance.now() + 2600;
-    screenShake = 15;
+    screenShake = 14;
     profile.stars += 2;
     profile.totalSolved += 1;
     onSave();
     starsEl.textContent = `⭐ ${profile.stars}`;
 
-    // Fire Hero Power Beam (Rainbow Magic Beam / Dino Shockwave)!
     beamAnim = {
-      sx: heroX, sy: H * 0.62,
-      tx: ob.x + 60, ty: H * 0.58,
+      sx: heroX, sy: H * 0.78 - 75,
+      tx: ob.x + 60, ty: H * 0.78 - 75,
       alpha: 1,
       color: q.beamColor,
     };
 
-    // Rescue friend joins the RPG party & artifact goes into Quest Backpack!
     const r = q.rescues[ob.idx];
     bagItems[ob.idx] = r.item;
     updateBag();
-    squad.push({ img: imgs.rescues[ob.idx], x: ob.x + 140 });
+    squad.push({
+      idle: imgs.rescues[ob.idx].idle,
+      happy: imgs.rescues[ob.idx].happy,
+      x: ob.x + 150,
+      h: r.h,
+      facing: 1,
+    });
 
-    spawnSparks(ob.x, H * 0.58, 52);
+    spawnEmotes(ob.x + 120, H * 0.78 - 110, ['💖', '🎉', r.item]);
+    spawnSparks(ob.x, H * 0.78 - 60, 52);
     playSfx('correct', state.settings.soundEnabled, { themeId: qid });
     playAnimalSound(r.animal, state.settings.soundEnabled);
     if (onCelebrate) onCelebrate(qid);
@@ -365,7 +385,6 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
       if (!destroyed) speak('', { enabled: state.settings.speechEnabled, clipId: r.clip });
     }, 350);
 
-    // Triumphantly march forward past the cleared obstacle!
     setTimeout(() => {
       if (!destroyed) targetX = Math.min(getMaxWalkX(), ob.x + 280);
     }, 800);
@@ -377,18 +396,18 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
     const sy = e.clientY - rect.top;
     const wx = sx + camX;
     const q = QUEST_DATA[qid];
-    const groundY = H * 0.66;
+    const floorY = H * 0.78;
 
     if (finaleOpened) {
-      const btnY = H * 0.85;
-      if (Math.hypot(sx - W * 0.36, sy - btnY) < 52) { initWorld(); return; }
-      if (Math.hypot(sx - W * 0.5, sy - btnY) < 52) {
+      const btnY = H * 0.89;
+      if (Math.hypot(sx - W * 0.36, sy - btnY) < 48) { initWorld(); return; }
+      if (Math.hypot(sx - W * 0.5, sy - btnY) < 48) {
         qid = qid === 'unicorn' ? 'dino' : 'unicorn';
         switchBtn.textContent = qid === 'unicorn' ? '🦖' : '🦄';
         initWorld();
         return;
       }
-      if (Math.hypot(sx - W * 0.64, sy - btnY) < 52) {
+      if (Math.hypot(sx - W * 0.64, sy - btnY) < 48) {
         destroyed = true;
         stopSpeaking();
         cancelAnimationFrame(rafId);
@@ -397,22 +416,22 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
       }
     }
 
-    // Active obstacle tokens
+    // Active obstacle tokens (placed cleanly at bottom road bar when obstacle is active)
     if (activeObstacle !== null) {
       const ob = obstacles[activeObstacle];
       if (!ob.cleared) {
-        const baseY = H * 0.83;
+        const baseY = H * 0.88;
         const baseX = W * 0.5;
         for (const tk of ob.tokens) {
           if (tk.used || tk.wrong) continue;
           const tx = baseX + tk.ox;
-          const ty = baseY + tk.oy;
+          const ty = baseY + tk.oy - (ob.tokens.length > 5 ? 30 : 0);
           if (Math.hypot(sx - tx, sy - ty) <= 44) {
             if (ob.kind === 'gate') {
               if (tk.val === ob.prob.target) {
                 tk.used = true;
                 flying.push({
-                  emoji: '🔑', sx: tx, sy: ty, tx: ob.x - camX, ty: groundY - 40, t: 0,
+                  emoji: '🔑', sx: tx, sy: ty, tx: ob.x - camX, ty: floorY - 75, t: 0,
                   onLand: () => clearObstacle(ob),
                 });
               } else {
@@ -428,7 +447,7 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
               const destX = ob.kind === 'bridge'
                 ? ob.x - camX + 20 + (slotIdx / Math.max(1, ob.prob.target - 1)) * 220
                 : ob.x - camX + 40;
-              const destY = ob.kind === 'bridge' ? groundY + 24 : groundY - 24;
+              const destY = ob.kind === 'bridge' ? floorY - 8 : floorY - 70;
               flying.push({
                 emoji: tk.emoji, sx: tx, sy: ty, tx: destX, ty: destY, t: 0,
                 onLand: () => {
@@ -450,14 +469,14 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
     }
 
     // Finale Chest / Golden Egg tap
-    if (!finaleOpened && Math.hypot(wx - 3760, sy - (groundY - 20)) < 110) {
+    if (!finaleOpened && Math.hypot(wx - 3760, sy - (floorY - 56)) < 110) {
       if (Math.abs(heroX - 3620) > 180) {
         targetX = Math.min(getMaxWalkX(), 3600);
         return;
       }
       finaleTaps += 1;
       screenShake = 12;
-      spawnSparks(3760, groundY - 20, 26);
+      spawnSparks(3760, floorY - 56, 26);
       playSfx('crack', state.settings.soundEnabled, { step: finaleTaps, themeId: qid });
       if (finaleTaps >= 3) {
         finaleOpened = true;
@@ -466,7 +485,7 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
         profile.totalSolved += 1;
         onSave();
         starsEl.textContent = `⭐ ${profile.stars}`;
-        spawnSparks(3760, groundY - 40, 85);
+        spawnSparks(3760, floorY - 70, 85);
         playSfx('levelup', state.settings.soundEnabled, { themeId: qid });
         playAnimalSound(q.heroAnimal, state.settings.soundEnabled);
         speak('', { enabled: state.settings.speechEnabled, clipId: q.finaleClip });
@@ -475,14 +494,14 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
       return;
     }
 
-    // Sago Mini interactive critter bushes!
+    // Sago Mini critter bushes on the floor!
     for (const b of bushes) {
-      if (Math.hypot(wx - b.x, sy - (groundY + 12)) < 54) {
+      if (Math.hypot(wx - b.x, sy - (floorY - 18)) < 54) {
         b.shake = 1;
-        spawnSparks(b.x, groundY, 18);
+        spawnSparks(b.x, floorY - 24, 18);
         critters.push({
           emoji: b.critter,
-          wx: b.x, wy: groundY,
+          wx: b.x, wy: floorY - 10,
           vx: (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 2.5),
           vy: -10 - Math.random() * 4,
           alpha: 1,
@@ -501,37 +520,35 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
     }
 
     // Tap Hero directly -> Super Jump!
-    if (Math.hypot(wx - heroX, sy - (groundY + heroJumpY)) < 85) {
+    if (Math.hypot(wx - heroX, sy - (floorY - 70 + heroJumpY)) < 80) {
       doSuperJump();
       return;
     }
 
-    // Tap NPC
+    // Tap Standing Family NPC -> Hero walks over & interacts face-to-face!
     for (let i = 0; i < q.npcs.length; i++) {
       const n = q.npcs[i];
-      if (Math.hypot(wx - n.x, sy - (groundY - 12)) < 64) {
-        activeNpcIdx = i;
-        npcSpoken.add(i);
-        lastSpokenPrompt = n.clip;
-        playAnimalSound(n.animal, state.settings.soundEnabled);
-        speak('', { enabled: state.settings.speechEnabled, clipId: n.clip });
-        spawnSparks(n.x, groundY - 20, 14);
+      if (Math.hypot(wx - n.x, sy - (floorY - n.h / 2)) < 70) {
+        if (Math.abs(heroX - n.x) > 160) {
+          targetX = Math.max(100, Math.min(getMaxWalkX(), n.x - 100));
+        }
+        triggerNpcInteraction(i);
         return;
       }
     }
 
     // Tap high in the sky -> Super Jump toward that side!
-    if (sy < groundY - 120) {
+    if (sy < floorY - 200) {
       targetX = Math.max(100, Math.min(getMaxWalkX(), wx));
       facing = targetX >= heroX ? 1 : -1;
       doSuperJump();
       return;
     }
 
-    // Tap ground -> Walk Hero there!
+    // Tap floor -> Walk Hero solidly along the road!
     const clamped = Math.max(100, Math.min(getMaxWalkX(), wx));
     targetX = clamped;
-    tapMarker = { wx: clamped, wy: groundY + 34, alpha: 1 };
+    tapMarker = { wx: clamped, wy: floorY, alpha: 1 };
     playSfx('tap', state.settings.soundEnabled, { themeId: qid });
   });
 
@@ -558,20 +575,60 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
     if (z1 !== z0) drawCover(imgs.bgs[z1], blend);
   }
 
-  function drawCircleSprite(img, sx, sy, r, glowing = false) {
+  // GROUNDED CHARACTER RENDERER: feet planted solidly on floorY with realistic contact shadow!
+  function drawStandingCharacter(img, sx, floorY, targetH, { dir = 1, isMoving = false, stride = 0, jumpY = 0, now = 0, scaleBoost = 1 } = {}) {
     if (!img || !img.complete || !img.naturalWidth) return;
+    const aspect = img.naturalWidth / img.naturalHeight;
+    const h = targetH * scaleBoost;
+    const w = h * aspect;
+
+    // 1. Contact shadow anchored solidly to the floor (shrinks smoothly when airborne!)
+    const airFactor = Math.max(0.35, 1 + jumpY / 260);
     ctx.save();
-    ctx.shadowColor = glowing ? '#fbbf24' : 'rgba(0,0,0,0.28)';
-    ctx.shadowBlur = glowing ? 26 : 12;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
     ctx.beginPath();
-    ctx.arc(sx, sy, r, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.ellipse(sx, floorY, (w * 0.38) * airFactor, 10 * airFactor, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.lineWidth = glowing ? 5 : 4;
-    ctx.strokeStyle = glowing ? '#fbbf24' : '#ffffff';
-    ctx.stroke();
-    ctx.clip();
-    ctx.drawImage(img, sx - r, sy - r, r * 2, r * 2);
+    ctx.restore();
+
+    // 2. Character body anchored at feet (0, 0) = (sx, floorY)!
+    const stepBounce = isMoving && jumpY >= -2 ? Math.abs(Math.sin(stride)) * 10 : 0;
+    const stepTilt = isMoving && jumpY >= -2 ? Math.sin(stride) * 0.08 : 0;
+    const breathe = !isMoving && jumpY >= -2 ? Math.sin(now / 360) * 0.025 : 0;
+
+    ctx.save();
+    ctx.translate(sx, floorY - stepBounce + jumpY);
+    ctx.rotate(stepTilt);
+    ctx.scale(dir * (1 - breathe), 1 + breathe);
+    ctx.drawImage(img, -w / 2, -h, w, h);
+    ctx.restore();
+  }
+
+  function drawGroundedFloor(floorY) {
+    const q = QUEST_DATA[qid];
+    // Grassy meadow strip + cobblestone travel road so characters visibly walk ON a surface!
+    const roadTop = floorY - 22;
+    const grad = ctx.createLinearGradient(0, roadTop, 0, H);
+    grad.addColorStop(0, 'rgba(34, 197, 94, 0.38)');
+    grad.addColorStop(0.25, 'rgba(255, 247, 237, 0.42)');
+    grad.addColorStop(1, 'rgba(21, 128, 61, 0.48)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, roadTop, W, H - roadTop);
+
+    // Scrolling cobblestone stepping stones along the travel floor!
+    const stepGap = 92;
+    const firstStone = Math.floor(camX / stepGap) * stepGap;
+    ctx.save();
+    for (let wx = firstStone - stepGap; wx < camX + W + stepGap; wx += stepGap) {
+      const sx = wx - camX;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+      ctx.beginPath();
+      ctx.ellipse(sx, floorY + 6, 34, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -592,18 +649,18 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
   function loop(now) {
     if (destroyed) return;
     const q = QUEST_DATA[qid];
-    const groundY = H * 0.66;
-    const heroSize = Math.min(W * 0.22, H * 0.24, 165);
+    const floorY = H * 0.78;
+    const heroH = Math.min(W * 0.22, H * 0.23, 162);
 
-    // Hero horizontal walk + vertical Super Jump gravity!
+    // Hero walking + Super Jump
     const dx = targetX - heroX;
     let isWalking = false;
     if (Math.abs(dx) > 6) {
       isWalking = true;
       facing = dx > 0 ? 1 : -1;
       heroX += facing * Math.min(Math.abs(dx), 7.6);
-      walkPhase += 0.28;
-      if (heroJumpY >= -2 && Math.random() < 0.3) spawnDust(heroX - facing * 24, groundY + heroSize * 0.34);
+      walkPhase += 0.3;
+      if (heroJumpY >= -2 && Math.random() < 0.35) spawnDust(heroX - facing * 24, floorY - 2);
     } else {
       walkPhase += 0.05;
     }
@@ -612,38 +669,37 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
     heroJumpVy += 1.05;
     if (heroJumpY > 0) { heroJumpY = 0; heroJumpVy = 0; }
 
-    // Collect floating Mario-style star coins on contact!
-    const heroCenterY = groundY + heroJumpY - 12;
+    // Collect floating star coins
+    const heroMidY = floorY - heroH * 0.55 + heroJumpY;
     for (const c of coins) {
       if (c.got) continue;
-      if (Math.hypot(heroX - c.x, heroCenterY - (groundY + c.yOff)) < 76) {
+      if (Math.hypot(heroX - c.x, heroMidY - (floorY + c.yOff)) < 78) {
         c.got = true;
         profile.stars += 1;
         onSave();
         starsEl.textContent = `⭐ ${profile.stars}`;
-        spawnSparks(c.x, groundY + c.yOff, 14);
-        playSfx('count', state.settings.soundEnabled, { step: (profile.stars % 10), themeId: qid });
+        spawnSparks(c.x, floorY + c.yOff, 14);
+        playSfx('count', state.settings.soundEnabled, { step: profile.stars % 10, themeId: qid });
       }
     }
 
-    // Update growing rescued squad trailing behind Hero!
+    // Update grounded walking squad trailing behind Hero!
     squad.forEach((m, i) => {
-      const wantX = heroX - facing * (95 + i * 74);
-      m.x += (wantX - m.x) * 0.1;
+      const wantX = heroX - facing * (98 + i * 78);
+      const sdx = wantX - m.x;
+      m.moving = Math.abs(sdx) > 4;
+      if (m.moving) m.facing = sdx > 0 ? 1 : -1;
+      m.x += sdx * 0.1;
     });
 
     const desiredCamX = Math.max(0, Math.min(WORLD_W - W, heroX - W * 0.32));
     camX += (desiredCamX - camX) * 0.1;
 
-    // Auto-greet NPCs on first approach
+    // Auto-interact with family NPC when Hero walks right up to them!
     for (let i = 0; i < q.npcs.length; i++) {
       const n = q.npcs[i];
-      if (!npcSpoken.has(i) && Math.abs(heroX - n.x) < 120) {
-        npcSpoken.add(i);
-        activeNpcIdx = i;
-        lastSpokenPrompt = n.clip;
-        playAnimalSound(n.animal, state.settings.soundEnabled);
-        speak('', { enabled: state.settings.speechEnabled, clipId: n.clip });
+      if (!npcSpoken.has(i) && Math.abs(heroX - n.x) < 125) {
+        triggerNpcInteraction(i);
       }
     }
 
@@ -678,29 +734,19 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
     }
 
     drawZoneBackgrounds();
-
-    // Winding trail
-    ctx.save();
-    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-    ctx.lineWidth = 8;
-    ctx.setLineDash([20, 18]);
-    ctx.beginPath();
-    ctx.moveTo(0 - (camX % 38), groundY + heroSize * 0.36);
-    ctx.lineTo(W + 40, groundY + heroSize * 0.36);
-    ctx.stroke();
-    ctx.restore();
+    drawGroundedFloor(floorY);
 
     // Opening swoosh
     if (introAnimT < 1) {
       introAnimT += 0.006;
       const sx = heroX - camX + 60 + introAnimT * (W * 1.15);
       if (qid === 'unicorn') {
-        const sy = H * 0.32 - Math.sin(introAnimT * Math.PI) * 60;
+        const sy = H * 0.34 - Math.sin(introAnimT * Math.PI) * 60;
         if (imgs.guest && imgs.guest.complete) ctx.drawImage(imgs.guest, sx - 65, sy - 65, 130, 130);
         ctx.font = '46px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
         ctx.fillText('👑', sx - 20, sy + 50);
       } else {
-        const sy = groundY + 10 - Math.abs(Math.sin(introAnimT * Math.PI * 6)) * 36;
+        const sy = floorY - 22 - Math.abs(Math.sin(introAnimT * Math.PI * 6)) * 36;
         ctx.save();
         ctx.translate(sx, sy);
         ctx.rotate(introAnimT * Math.PI * 8);
@@ -711,88 +757,87 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
       }
     }
 
-    // Floating Mario-style star coin arcs!
+    // Floating star arcs
     for (const c of coins) {
       if (c.got) continue;
       const sx = c.x - camX;
       if (sx < -40 || sx > W + 40) continue;
-      const cy = groundY + c.yOff + Math.sin(now / 260 + c.phase) * 7;
-      ctx.save();
+      const cy = floorY + c.yOff + Math.sin(now / 260 + c.phase) * 7;
       ctx.font = '34px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('⭐', sx, cy);
-      ctx.restore();
     }
 
-    // Interactive critter bushes
+    // Grounded mystery bushes
     for (const b of bushes) {
       const sx = b.x - camX;
       if (sx < -80 || sx > W + 80) continue;
       b.shake *= 0.85;
       ctx.save();
-      ctx.translate(sx + Math.sin(now / 40) * b.shake * 10, groundY + 18);
-      ctx.font = '54px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+      ctx.translate(sx + Math.sin(now / 40) * b.shake * 10, floorY - 14);
+      ctx.font = '52px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(b.emoji, 0, 0);
       if (!b.found) {
         ctx.font = '24px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-        ctx.fillText('✨', 22, -22 + Math.sin(now / 240) * 5);
+        ctx.fillText('✨', 22, -24 + Math.sin(now / 240) * 5);
       }
       ctx.restore();
     }
 
-    // Popped-out giggling critters hopping across the world!
+    // Hopping critters on floor
     for (let i = critters.length - 1; i >= 0; i--) {
       const cr = critters[i];
       cr.wx += cr.vx; cr.wy += cr.vy; cr.vy += 0.55;
-      if (cr.wy > groundY + 12) { cr.wy = groundY + 12; cr.vy = -8; }
+      if (cr.wy > floorY - 12) { cr.wy = floorY - 12; cr.vy = -8.5; }
       cr.alpha -= 0.008;
       if (cr.alpha <= 0.02) { critters.splice(i, 1); continue; }
-      ctx.save();
-      ctx.globalAlpha = cr.alpha;
+      ctx.save(); ctx.globalAlpha = cr.alpha;
       ctx.font = '42px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(cr.emoji, cr.wx - camX, cr.wy);
       ctx.restore();
     }
 
-    // Family NPCs
+    // GROUNDED STANDING FAMILY NPCs (feet on floorY, turn to face Hero, jump & wave when interacting!)
     q.npcs.forEach((n, idx) => {
       const sx = n.x - camX;
-      if (sx < -90 || sx > W + 90) return;
-      const isActive = activeNpcIdx === idx;
-      const bob = isActive ? Math.abs(Math.sin(now / 170)) * 10 : Math.sin(now / 420 + idx) * 3;
-      drawCircleSprite(imgs.npcs[idx], sx, groundY - 8 - bob, 44, isActive);
+      if (sx < -110 || sx > W + 110) return;
+      const interacting = now < (npcGreetUntil[idx] || 0);
+      const npcDir = heroX < n.x ? -1 : 1; // turns to face Hero!
+      const npcJump = interacting ? -Math.abs(Math.sin(now / 150)) * 22 : 0;
+      const sprite = interacting ? imgs.npcs[idx].happy : imgs.npcs[idx].idle;
+      drawStandingCharacter(sprite, sx, floorY, n.h, { dir: npcDir, jumpY: npcJump, now });
+
       ctx.font = '28px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('💬', sx, groundY - 64 - bob);
+      ctx.fillText(interacting ? '💖' : '💬', sx, floorY - n.h - 14 + npcJump);
     });
 
-    // Physical Obstacles + Rescuable friends waiting right past each obstacle!
+    // Physical Obstacles + Rescuable friends STANDING ON THE FLOOR waving on the other side!
     for (const ob of obstacles) {
       const sx = ob.x - camX;
       if (sx < -320 || sx > W + 320) continue;
 
-      // Waiting friend waving on the other side until rescued!
       if (!ob.cleared) {
-        const rx = sx + (ob.kind === 'bridge' ? 285 : 145);
-        const ry = groundY - 8 - Math.abs(Math.sin(now / 200)) * 12;
-        drawCircleSprite(imgs.rescues[ob.idx], rx, ry, 40, true);
+        const r = q.rescues[ob.idx];
+        const rx = sx + (ob.kind === 'bridge' ? 285 : 155);
+        const rJump = -Math.abs(Math.sin(now / 200)) * 14;
+        drawStandingCharacter(imgs.rescues[ob.idx].idle, rx, floorY, r.h, { dir: -1, jumpY: rJump, now });
         ctx.font = '28px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(q.rescues[ob.idx].item, rx, ry - 52);
+        ctx.fillText(r.item, rx, floorY - r.h - 16 + rJump);
       }
 
       if (ob.kind === 'bridge') {
         const bw = 250;
-        const by = groundY + 26;
         ctx.save();
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
-        ctx.beginPath(); ctx.roundRect(sx - 10, by - 16, bw + 20, 44, 22); ctx.fill();
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.38)';
+        ctx.beginPath(); ctx.roundRect(sx - 10, floorY - 22, bw + 20, 42, 20); ctx.fill();
         for (let s = 0; s < ob.prob.target; s++) {
           const px = sx + ((s + 0.5) / ob.prob.target) * bw;
           const filled = ob.cleared || s < ob.placed;
-          ctx.beginPath(); ctx.arc(px, by + 6, 20, 0, Math.PI * 2);
+          ctx.beginPath(); ctx.arc(px, floorY - 1, 19, 0, Math.PI * 2);
           ctx.fillStyle = filled ? (qid === 'unicorn' ? '#f472b6' : '#34d399') : 'rgba(255,255,255,0.4)';
           ctx.fill();
           ctx.lineWidth = 3; ctx.strokeStyle = '#ffffff';
@@ -800,86 +845,77 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
           if (filled) {
             ctx.font = '22px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-            ctx.fillText(q.stoneEmoji, px, by + 7);
+            ctx.fillText(q.stoneEmoji, px, floorY);
           }
         }
         ctx.restore();
       } else if (ob.kind === 'blocker') {
         const bx = sx + 40 + (qid === 'dino' ? ob.clearAnim * 380 : 0);
-        const by = groundY - 22 - (qid === 'unicorn' ? ob.clearAnim * 420 : 0);
+        const by = qid === 'unicorn' ? -ob.clearAnim * 420 : 0;
         if (qid === 'dino') {
           ctx.save();
-          ctx.translate(bx + 70, groundY + 6);
+          ctx.translate(bx + 70, floorY - 46);
           ctx.rotate(ob.clearAnim * Math.PI * 3);
           ctx.fillStyle = '#78716c'; ctx.strokeStyle = '#44403c'; ctx.lineWidth = 5;
-          ctx.beginPath(); ctx.arc(0, 0, 52, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.arc(0, 0, 48, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
           ctx.restore();
         }
-        if (imgs.guest && imgs.guest.complete) {
-          ctx.drawImage(imgs.guest, bx - 85, by - 85 + Math.sin(now / 260) * 6, 170, 170);
-        }
+        drawStandingCharacter(imgs.guest, bx, floorY, 160, { dir: -1, jumpY: by, now });
       } else if (ob.kind === 'gate') {
         const openDx = ob.clearAnim * 95;
         ctx.save();
         if (ob.clearAnim > 0.05) {
-          const g = ctx.createRadialGradient(sx, groundY - 24, 10, sx, groundY - 24, 130 * ob.clearAnim);
+          const g = ctx.createRadialGradient(sx, floorY - 75, 10, sx, floorY - 75, 135 * ob.clearAnim);
           g.addColorStop(0, 'rgba(253,224,71,0.92)'); g.addColorStop(1, 'rgba(253,224,71,0)');
-          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, groundY - 24, 130 * ob.clearAnim, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, floorY - 75, 135 * ob.clearAnim, 0, Math.PI * 2); ctx.fill();
         }
         ctx.fillStyle = qid === 'unicorn' ? '#ec4899' : '#059669';
         ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 6;
-        ctx.beginPath(); ctx.roundRect(sx - 74 - openDx, groundY - 102, 70, 150, 16); ctx.fill(); ctx.stroke();
-        ctx.beginPath(); ctx.roundRect(sx + 4 + openDx, groundY - 102, 70, 150, 16); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(sx - 74 - openDx, floorY - 152, 70, 152, 16); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(sx + 4 + openDx, floorY - 152, 70, 152, 16); ctx.fill(); ctx.stroke();
         if (!ob.cleared) {
           ctx.font = '50px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillText('🔒', sx, groundY - 24);
+          ctx.fillText('🔒', sx, floorY - 75);
         }
         ctx.restore();
       }
     }
 
-    // Hero Power Beam FX!
+    // Hero Power Beam
     if (beamAnim && beamAnim.alpha > 0.02) {
       beamAnim.alpha -= 0.035;
       ctx.save();
       ctx.globalAlpha = beamAnim.alpha;
-      ctx.strokeStyle = beamAnim.color;
-      ctx.lineWidth = 22 * beamAnim.alpha;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(beamAnim.sx - camX, beamAnim.sy);
-      ctx.lineTo(beamAnim.tx - camX, beamAnim.ty);
-      ctx.stroke();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 8 * beamAnim.alpha;
-      ctx.stroke();
+      ctx.strokeStyle = beamAnim.color; ctx.lineWidth = 22 * beamAnim.alpha; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(beamAnim.sx - camX, beamAnim.sy); ctx.lineTo(beamAnim.tx - camX, beamAnim.ty); ctx.stroke();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 8 * beamAnim.alpha; ctx.stroke();
       ctx.restore();
     }
 
-    // Finale Chest / Golden Egg
+    // Finale Chest / Golden Egg grounded on floorY!
     const fx = 3760 - camX;
     if (fx > -160 && fx < W + 160) {
       const pulse = 1 + Math.sin(now / 180) * 0.08;
       ctx.save();
-      ctx.translate(fx, groundY - 20);
+      ctx.translate(fx, floorY - 52);
       ctx.scale(pulse, pulse);
       const aura = ctx.createRadialGradient(0, 0, 12, 0, 0, 115);
       aura.addColorStop(0, 'rgba(254,240,138,0.9)'); aura.addColorStop(1, 'rgba(254,240,138,0)');
       ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(0, 0, 115, 0, Math.PI * 2); ctx.fill();
-      ctx.font = '104px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+      ctx.font = '96px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(finaleOpened ? q.finaleOpen : q.finaleClosed, 0, 0);
       ctx.restore();
       if (!finaleOpened && Math.abs(heroX - 3620) < 220) {
         ctx.font = '42px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-        ctx.fillText('👆', fx + 40, groundY + 38 + Math.sin(now / 180) * 8);
+        ctx.fillText('👆', fx + 40, floorY - 4 + Math.sin(now / 180) * 8);
       }
       if (finaleOpened) {
-        imgs.party.forEach((im, idx) => {
-          const px = fx - 240 + idx * 78;
-          const py = groundY + 20 - Math.abs(Math.sin(now / 240 + idx)) * 26;
-          drawCircleSprite(im, px, py, 34, false);
+        imgs.party.forEach((p, idx) => {
+          const px = fx - 250 + idx * 80;
+          const pJump = -Math.abs(Math.sin(now / 220 + idx)) * 26;
+          drawStandingCharacter(p.img, px, floorY, p.h, { dir: idx < 3 ? 1 : -1, jumpY: pJump, now });
         });
       }
     }
@@ -887,36 +923,48 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
     // Ground tap ripple
     if (tapMarker && tapMarker.alpha > 0.02) {
       tapMarker.alpha -= 0.028;
-      ctx.save();
-      ctx.globalAlpha = tapMarker.alpha;
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4;
+      ctx.save(); ctx.globalAlpha = tapMarker.alpha; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.ellipse(tapMarker.wx - camX, tapMarker.wy, 28 * (1.4 - tapMarker.alpha), 10 * (1.4 - tapMarker.alpha), 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+      ctx.stroke(); ctx.restore();
     }
 
-    // Draw Growing Rescued Squad behind Hero!
+    // GROUNDED GROWING RESCUE SQUAD walking solidly on floorY behind Hero!
     squad.forEach((m, i) => {
-      const bob = isWalking ? Math.abs(Math.sin(walkPhase - (i + 1) * 0.7)) * 14 : Math.sin(now / 360 + i) * 4;
-      drawCircleSprite(m.img, m.x - camX, groundY + 18 - bob, 36, false);
+      const sprite = now < heroHappyUntil ? m.happy : m.idle;
+      drawStandingCharacter(sprite, m.x - camX, floorY, m.h, {
+        dir: m.facing,
+        isMoving: m.moving,
+        stride: walkPhase - (i + 1) * 0.7,
+        now,
+      });
     });
 
-    // Draw Player Hero (with walk hop + Super Jump!)
-    const walkHop = isWalking && heroJumpY >= -2 ? Math.abs(Math.sin(walkPhase)) * 22 : Math.sin(walkPhase) * 4;
+    // GROUNDED PLAYER HERO walking solidly on floorY!
     const heroImg = (now < heroHappyUntil || heroJumpY < -15) ? imgs.heroHappy : imgs.heroIdle;
-    if (heroImg && heroImg.complete && heroImg.naturalWidth) {
-      ctx.save();
-      ctx.translate(heroX - camX, groundY - walkHop + heroJumpY);
-      ctx.scale(facing, 1);
-      ctx.drawImage(heroImg, -heroSize / 2, -heroSize / 2, heroSize, heroSize);
+    drawStandingCharacter(heroImg, heroX - camX, floorY, heroH, {
+      dir: facing,
+      isMoving: isWalking,
+      stride: walkPhase,
+      jumpY: heroJumpY,
+      now,
+    });
+
+    // Floating interaction hearts & high-fives
+    for (let i = floatingEmotes.length - 1; i >= 0; i--) {
+      const fe = floatingEmotes[i];
+      fe.wy += fe.vy; fe.alpha -= 0.018;
+      if (fe.alpha <= 0.02) { floatingEmotes.splice(i, 1); continue; }
+      ctx.save(); ctx.globalAlpha = fe.alpha;
+      ctx.font = '36px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+      ctx.textAlign = 'center'; ctx.fillText(fe.emoji, fe.wx - camX, fe.wy);
       ctx.restore();
     }
 
     if (activeObstacle === null && !finaleOpened && !isWalking && heroX < 3550) {
       ctx.font = '46px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText('👉', W - 54 + Math.sin(now / 220) * 10, groundY + 8);
+      ctx.fillText('👉', W - 54 + Math.sin(now / 220) * 10, floorY - 40);
     }
 
     // Active Obstacle Thought Bubble & Tokens
@@ -926,7 +974,7 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
         const bw = Math.min(250, W * 0.44);
         const bh = 78;
         const bx = Math.max(14, Math.min(W - bw - 14, heroX - camX - bw / 2 + 20));
-        const by = Math.max(92, groundY - heroSize * 0.6 - bh + Math.sin(now / 320) * 4);
+        const by = Math.max(92, floorY - heroH - bh - 18 + Math.sin(now / 320) * 4);
         ctx.save();
         ctx.fillStyle = 'rgba(255,255,255,0.95)';
         ctx.shadowColor = 'rgba(0,0,0,0.22)'; ctx.shadowBlur = 16;
@@ -949,17 +997,17 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
         ctx.fillText(dots, bx + bw / 2, by + 58);
         ctx.restore();
 
-        const baseY = H * 0.83;
+        const baseY = H * 0.88;
         const baseX = W * 0.5;
         for (const tk of ob.tokens) {
           if (tk.used) continue;
           const tx = baseX + tk.ox;
-          const ty = baseY + tk.oy + Math.sin(now / 360 + tk.phase) * 6;
-          const r = ob.kind === 'gate' ? 42 : 34;
+          const ty = baseY + tk.oy - (ob.tokens.length > 5 ? 30 : 0) + Math.sin(now / 360 + tk.phase) * 5;
+          const r = ob.kind === 'gate' ? 40 : 32;
           ctx.save();
           ctx.globalAlpha = tk.wrong ? 0.35 : 1;
           ctx.translate(tx, ty);
-          ctx.fillStyle = ob.kind === 'gate' ? 'rgba(254,243,199,0.96)' : 'rgba(255,255,255,0.92)';
+          ctx.fillStyle = ob.kind === 'gate' ? 'rgba(254,243,199,0.96)' : 'rgba(255,255,255,0.94)';
           ctx.shadowColor = 'rgba(0,0,0,0.22)'; ctx.shadowBlur = 12;
           ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
           ctx.shadowColor = 'transparent';
@@ -968,12 +1016,12 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
           ctx.stroke();
 
           if (ob.kind === 'gate') {
-            ctx.font = '22px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-            ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🔑', 0, -13);
-            ctx.font = '900 28px "Nunito","Fredoka",sans-serif'; ctx.fillStyle = '#92400e';
+            ctx.font = '20px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🔑', 0, -12);
+            ctx.font = '900 26px "Nunito","Fredoka",sans-serif'; ctx.fillStyle = '#92400e';
             ctx.fillText(String(tk.val), 0, 14);
           } else {
-            ctx.font = '38px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+            ctx.font = '34px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
             ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(tk.emoji, 0, 2);
           }
           ctx.restore();
@@ -982,7 +1030,7 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
     }
 
     if (finaleOpened) {
-      const btnY = H * 0.85;
+      const btnY = H * 0.89;
       const btns = [
         { x: W * 0.36, icon: '🔁', col: '#10b981' },
         { x: W * 0.5, icon: qid === 'unicorn' ? '🦖' : '🦄', col: '#6366f1' },
@@ -991,9 +1039,9 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
       for (const b of btns) {
         ctx.save();
         ctx.fillStyle = b.col; ctx.shadowColor = 'rgba(0,0,0,0.28)'; ctx.shadowBlur = 16;
-        ctx.beginPath(); ctx.arc(b.x, btnY, 44, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(b.x, btnY, 40, 0, Math.PI * 2); ctx.fill();
         ctx.shadowColor = 'transparent'; ctx.lineWidth = 5; ctx.strokeStyle = '#ffffff'; ctx.stroke();
-        ctx.font = '40px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+        ctx.font = '36px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(b.icon, b.x, btnY + 3);
         ctx.restore();
       }
