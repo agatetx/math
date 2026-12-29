@@ -17,6 +17,7 @@ const QUEST_DATA = {
     heroIdle: 'assets/img/unicorn_mascot.png',
     heroHappy: 'assets/img/unicorn_happy.png',
     guestImg: 'assets/img/mascot_dragon.png',
+    panoImg: 'assets/img/world_pano_unicorn.jpg',
     heroAnimal: 'unicorn',
     rescues: [
       { img: 'assets/img/cutout_family_dog_tsocha.png', happyImg: 'assets/img/cutout_family_tsocha_jump.png', clip: 'greet_dog', animal: 'dog1', item: '💎', h: 105 },
@@ -54,6 +55,7 @@ const QUEST_DATA = {
     heroIdle: 'assets/img/trex_mascot.png',
     heroHappy: 'assets/img/trex_happy.png',
     guestImg: 'assets/img/trice_mascot.png',
+    panoImg: 'assets/img/world_pano_dino.jpg',
     heroAnimal: 'dino',
     rescues: [
       { img: 'assets/img/cutout_family_chaser.png', happyImg: 'assets/img/cutout_family_chaser_jump.png', clip: 'greet_dog', animal: 'dog1', item: '🪨', h: 106 },
@@ -239,6 +241,7 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
   function initWorld() {
     const q = QUEST_DATA[qid];
     imgs = {
+      pano: loadImg(q.panoImg),
       heroIdle: loadImg(q.heroIdle),
       heroHappy: loadImg(q.heroHappy),
       guest: loadImg(q.guestImg),
@@ -563,190 +566,74 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
     playSfx('tap', state.settings.soundEnabled, { themeId: qid });
   });
 
-  // === CONTINUOUS 4-LAYER PARALLAX LIVING WORLD (ZERO FADING SLIDES!) ===
+  // === CONTINUOUS SCROLLING NANO BANANA PAINTED PANORAMA (MOVES INTO NEW AREAS AS YOU TRAVEL!) ===
   function drawContinuousWorld(floorY, now) {
     const q = QUEST_DATA[qid];
 
-    // Layer 1: Continuous Sky Gradient + Sun + Rainbow
-    const sky = ctx.createLinearGradient(0, 0, 0, floorY);
-    sky.addColorStop(0, q.skyTop);
-    sky.addColorStop(0.55, q.skyMid);
-    sky.addColorStop(1, q.skyBot);
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, W, H);
-
-    // Radiant Sun (slow parallax 0.05x)
-    const sunX = W * 0.8 - camX * 0.05;
-    const sunY = H * 0.17;
-    const sunG = ctx.createRadialGradient(sunX, sunY, 18, sunX, sunY, 120);
-    sunG.addColorStop(0, '#fef08a');
-    sunG.addColorStop(0.45, 'rgba(254, 240, 138, 0.5)');
-    sunG.addColorStop(1, 'rgba(254, 240, 138, 0)');
-    ctx.fillStyle = sunG;
-    ctx.beginPath(); ctx.arc(sunX, sunY, 120, 0, Math.PI * 2); ctx.fill();
-
-    // Giant Rainbow arching over Unicorn World (0.1x parallax)
-    if (qid === 'unicorn') {
-      const rx = W * 0.52 - camX * 0.12 + 120;
-      const ry = floorY - 40;
-      const bands = ['#f472b6', '#fb923c', '#facc15', '#4ade80', '#38bdf8', '#c084fc'];
-      ctx.save();
-      ctx.globalAlpha = 0.28;
-      bands.forEach((col, i) => {
-        ctx.strokeStyle = col;
-        ctx.lineWidth = 14;
-        ctx.beginPath();
-        ctx.arc(rx, ry, Math.min(W, H) * 0.55 - i * 14, Math.PI, 0);
-        ctx.stroke();
-      });
-      ctx.restore();
+    // 1. Scroll the giant 4160px Nano Banana stitched painted panorama smoothly with camX!
+    if (imgs.pano && imgs.pano.complete && imgs.pano.naturalWidth) {
+      const drawH = H;
+      const drawW = Math.max(W * 2.5, drawH * (imgs.pano.naturalWidth / imgs.pano.naturalHeight));
+      const maxCam = Math.max(1, WORLD_W - W);
+      const progress = Math.max(0, Math.min(1, camX / maxCam));
+      const panoX = -progress * Math.max(0, drawW - W);
+      ctx.drawImage(imgs.pano, panoX, 0, drawW, drawH);
+    } else {
+      const sky = ctx.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, q.skyTop);
+      sky.addColorStop(1, q.skyBot);
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, H);
     }
 
-    // Fluffy Drifting Clouds (0.15x parallax + gentle wind drift)
+    // 2. Soft parallax drifting clouds across the painted sky
     ctx.save();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.86)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
     for (const c of clouds) {
-      const cx = ((c.x - camX * 0.15 + now * 0.008) % (W + 300)) - 150;
+      const cx = ((c.x - camX * 0.22 + now * 0.01) % (W + 320)) - 160;
       const cy = c.y;
       const s = c.s;
       ctx.beginPath();
-      ctx.arc(cx, cy, 28 * s, 0, Math.PI * 2);
-      ctx.arc(cx + 26 * s, cy - 10 * s, 34 * s, 0, Math.PI * 2);
-      ctx.arc(cx + 58 * s, cy, 26 * s, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 24 * s, 0, Math.PI * 2);
+      ctx.arc(cx + 22 * s, cy - 8 * s, 30 * s, 0, Math.PI * 2);
+      ctx.arc(cx + 50 * s, cy, 22 * s, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
 
-    // Layer 2: Far Rolling Hills + Distant Castle / Friendly Volcanoes (0.3x parallax)
-    const drawHills = (color, baseY, amp, freq, speed) => {
-      ctx.save();
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.moveTo(0, H);
-      for (let x = 0; x <= W + 40; x += 36) {
-        const wx = x + camX * speed;
-        const y = baseY - Math.sin(wx * freq) * amp - Math.cos(wx * freq * 0.45) * (amp * 0.55);
-        ctx.lineTo(x, y);
-      }
-      ctx.lineTo(W, H);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    };
-    drawHills(q.hillFar, floorY - 140, 58, 0.0022, 0.25);
+    // 3. Subtle translucent cobblestone travel path along floorY so feet lock to 1:1 scrolling ground!
+    ctx.save();
+    const roadGrad = ctx.createLinearGradient(0, floorY - 22, 0, H);
+    roadGrad.addColorStop(0, 'rgba(255,255,255,0)');
+    roadGrad.addColorStop(0.25, 'rgba(255,255,255,0.22)');
+    roadGrad.addColorStop(1, 'rgba(15,23,42,0.22)');
+    ctx.fillStyle = roadGrad;
+    ctx.fillRect(0, floorY - 22, W, H - (floorY - 22));
 
-    // Distant landmark silhouettes that grow closer as you travel!
-    const castleScreenX = 3760 * 0.35 - camX * 0.35 + W * 0.35;
-    if (qid === 'unicorn') {
-      // Fairytale Castle Spires ahead on the horizon!
-      ctx.save();
-      ctx.fillStyle = '#f9a8d4';
-      ctx.fillRect(castleScreenX - 42, floorY - 250, 84, 120);
-      ctx.fillRect(castleScreenX - 72, floorY - 210, 32, 90);
-      ctx.fillRect(castleScreenX + 40, floorY - 210, 32, 90);
-      ctx.fillStyle = '#a855f7';
-      [[-56, -210, 22], [0, -250, 34], [56, -210, 22]].forEach(([ox, oy, rw]) => {
-        ctx.beginPath();
-        ctx.moveTo(castleScreenX + ox - rw, floorY + oy);
-        ctx.lineTo(castleScreenX + ox, floorY + oy - rw * 1.5);
-        ctx.lineTo(castleScreenX + ox + rw, floorY + oy);
-        ctx.closePath();
-        ctx.fill();
-      });
-      ctx.restore();
-    } else {
-      // Friendly Dino Volcano silhouette with cute puffing clouds!
-      const vx = 2300 * 0.35 - camX * 0.35 + W * 0.25;
-      ctx.save();
-      ctx.fillStyle = '#047857';
-      ctx.beginPath();
-      ctx.moveTo(vx - 110, floorY - 90);
-      ctx.lineTo(vx - 26, floorY - 260);
-      ctx.lineTo(vx + 26, floorY - 260);
-      ctx.lineTo(vx + 110, floorY - 90);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.65)';
-      ctx.beginPath();
-      ctx.arc(vx + Math.sin(now / 500) * 12, floorY - 285, 22, 0, Math.PI * 2);
-      ctx.arc(vx + 20 + Math.cos(now / 600) * 14, floorY - 315, 28, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
-
-    drawHills(q.hillMid, floorY - 78, 36, 0.0036, 0.5);
-
-    // Layer 3: Midground Scrolling Trees / Palms / Candy Mushrooms (0.72x parallax)
-    for (const t of trees) {
-      const tx = t.x - camX * 0.72;
-      if (tx < -100 || tx > W + 100) continue;
-      const ty = floorY - 36;
-      const sc = t.scale;
-      ctx.save();
-      ctx.translate(tx, ty);
-      ctx.scale(sc, sc);
-      if (qid === 'unicorn') {
-        // Pastel fairytale tree or giant spotted mushroom
-        if (t.kind === 2) {
-          ctx.fillStyle = '#fef3c7';
-          ctx.fillRect(-10, -48, 20, 48);
-          ctx.fillStyle = '#f472b6';
-          ctx.beginPath(); ctx.arc(0, -48, 32, Math.PI, 0); ctx.fill();
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath(); ctx.arc(-12, -62, 6, 0, Math.PI * 2); ctx.arc(10, -58, 5, 0, Math.PI * 2); ctx.fill();
-        } else {
-          ctx.fillStyle = '#a16207';
-          ctx.fillRect(-9, -74, 18, 74);
-          ctx.fillStyle = t.kind === 0 ? '#f9a8d4' : '#c4b5fd';
-          ctx.beginPath(); ctx.arc(0, -86, 36, 0, Math.PI * 2); ctx.arc(-24, -70, 26, 0, Math.PI * 2); ctx.arc(24, -70, 26, 0, Math.PI * 2); ctx.fill();
-        }
-      } else {
-        // Lush prehistoric palm & fern trees
-        ctx.fillStyle = '#92400e';
-        ctx.fillRect(-8, -86, 16, 86);
-        ctx.fillStyle = t.kind === 0 ? '#15803d' : '#16a34a';
-        for (let a = -2; a <= 2; a++) {
-          ctx.beginPath();
-          ctx.ellipse(a * 16, -90 + Math.abs(a) * 6, 26, 11, a * 0.35, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-      ctx.restore();
-    }
-
-    // Layer 4: Foreground Continuous Grass Meadow + Cobblestone Adventure Road (1.0x)
-    ctx.fillStyle = q.hillNear;
-    ctx.fillRect(0, floorY - 34, W, H - (floorY - 34));
-
-    // Continuous sunlit road band
-    ctx.fillStyle = q.roadFill;
-    ctx.fillRect(0, floorY - 14, W, 46);
-    ctx.fillStyle = q.roadBorder;
-    ctx.globalAlpha = 0.25;
-    ctx.fillRect(0, floorY - 16, W, 4);
-    ctx.fillRect(0, floorY + 30, W, 4);
-    ctx.globalAlpha = 1;
-
-    // Scrolling cobblestone stepping stones
     const stepGap = 96;
     const firstStone = Math.floor(camX / stepGap) * stepGap;
     for (let wx = firstStone - stepGap; wx < camX + W + stepGap; wx += stepGap) {
       const sx = wx - camX;
-      ctx.fillStyle = 'rgba(255,255,255,0.65)';
-      ctx.beginPath(); ctx.ellipse(sx, floorY + 8, 30, 9, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.42)';
+      ctx.beginPath(); ctx.ellipse(sx, floorY + 6, 30, 8, 0, 0, Math.PI * 2); ctx.fill();
     }
+    ctx.restore();
 
-    // Sparkling Flowing River / Canyon right under the Broken Bridge (x = 1260..1510)!
+    // 4. Sparkling Flowing River right under the Broken Bridge (x = 1250..1520) with Baby Shark!
     const rx = 1250 - camX;
     if (rx > -320 && rx < W + 100) {
       ctx.save();
-      ctx.fillStyle = q.waterColor;
-      ctx.fillRect(rx, floorY - 18, 270, H - (floorY - 18));
-      // Animated shimmering water ripples
+      const wGrad = ctx.createLinearGradient(rx, floorY - 18, rx, H);
+      wGrad.addColorStop(0, 'rgba(56, 189, 248, 0.85)');
+      wGrad.addColorStop(1, 'rgba(2, 132, 199, 0.92)');
+      ctx.fillStyle = wGrad;
+      ctx.beginPath();
+      ctx.roundRect(rx, floorY - 14, 270, H - (floorY - 14) + 12, [18, 18, 0, 0]);
+      ctx.fill();
       ctx.strokeStyle = 'rgba(255,255,255,0.75)';
       ctx.lineWidth = 3;
       for (let r = 0; r < 5; r++) {
-        const wy = floorY + 8 + r * 24;
+        const wy = floorY + 10 + r * 24;
         const ox = Math.sin(now / 320 + r) * 14;
         ctx.beginPath();
         ctx.moveTo(rx + 24 + ox, wy);
