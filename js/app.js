@@ -16,7 +16,7 @@ import { renderTrophyCase, getTrophies } from './ui-trophies.js';
 import { renderBalanceScale } from './ui-scale.js';
 import { renderFeastGame } from './ui-feast.js';
 import { renderBubbleMeadow } from './ui-bubbles.js';
-import { renderStoryQuest } from './ui-quest.js';
+import { renderStoryQuest3D } from './ui-quest-3d.js';
 import { initTouchFx, setTouchFxTheme } from './world-fx.js';
 import { openParentGate } from './ui-parent.js';
 import {
@@ -1037,7 +1037,7 @@ function render() {
     const theme = THEMES[profile.theme] || THEMES.unicorn;
     applyThemeVars(theme);
     setTouchFxTheme(theme.id);
-    renderStoryQuest(appEl, state, profile, {
+    renderStoryQuest3D(appEl, state, profile, {
       onBack: () => {
         view = 'home';
         render();

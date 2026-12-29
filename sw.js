@@ -1,4 +1,4 @@
-const CACHE_NAME = 'magic-math-friends-v64';
+const CACHE_NAME = 'magic-math-friends-v65';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -23,6 +23,8 @@ const CORE_ASSETS = [
   './js/ui-feast.js',
   './js/ui-bubbles.js',
   './js/ui-quest.js',
+  './js/ui-quest-3d.js',
+  './js/lib/three.module.min.js',
   './js/world-fx.js',
   './js/particles.js',
   './js/ui-voice-studio.js',
