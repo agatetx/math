@@ -1,3 +1,5 @@
+export const APP_VERSION = 'v52';
+
 export const THEMES = {
   unicorn: {
     id: 'unicorn',

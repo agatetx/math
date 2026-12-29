@@ -1,4 +1,4 @@
-import { THEMES, SKILLS, STICKER_CATALOG, PRAISE_PHRASES, ENCOURAGE_PHRASES } from './config.js';
+import { APP_VERSION, THEMES, SKILLS, STICKER_CATALOG, PRAISE_PHRASES, ENCOURAGE_PHRASES } from './config.js';
 import { loadState, saveState, getActiveProfile } from './storage.js';
 import { playSfx, speak, stopSpeaking, setSpeakingListener, setMusicPlaying, playCharacterChirp, playAnimalSound } from './audio.js';
 import { burstParticles } from './particles.js';
@@ -164,7 +164,9 @@ function renderWelcome() {
       </div>
     </div>
     <header class="topbar">
-      <div class="topbar-group"></div>
+      <div class="topbar-group">
+        <div class="pill-btn" style="pointer-events:none;opacity:0.85;font-size:0.9rem;padding:6px 14px;" id="app-version">${APP_VERSION}</div>
+      </div>
       <div class="topbar-group">
         <button class="pill-btn parent-hold-btn" id="parent-btn" title="Hold to open Parent Corner">
           <span class="parent-hold-fill"></span>
