@@ -1,0 +1,71 @@
+import { THEMES } from './config.js';
+import { playSfx, speak } from './audio.js';
+
+export function renderFamilyCheers(root, state, profile, { onBack }) {
+  const theme = THEMES[profile.theme] || THEMES.unicorn;
+  const fn = state.settings.familyNames;
+
+  const cast = [
+    { name: fn.mom || 'Mom', img: 'assets/img/family_mom_cheer.png', line: (n) => `I am so proud of you, ${n}! Big hug!`, voice: 'mom' },
+    { name: fn.dad || 'Dad', img: 'assets/img/family_dad_cheer.png', line: (n) => `High five ${n}! You are a math genius!`, voice: 'dad' },
+    { name: fn.dog1 || 'Tsocha', img: 'assets/img/family_tsocha_jump.png', line: () => 'Woof woof! Good job!', voice: 'unicorn' },
+    { name: 'Billi', img: 'assets/img/family_billi_party.png', line: () => 'Arf arf! Tail wag cheer!', voice: 'dino' },
+    { name: 'Chaser', img: 'assets/img/family_chaser_jump.png', line: () => 'Bark bark! Yay!', voice: 'dino' },
+    { name: 'Lusi', img: 'assets/img/family_lusi_party.png', line: () => 'Woof! Party time!', voice: 'unicorn' },
+    { name: 'Grandma Helen', img: 'assets/img/family_helen_clap.png', line: (n) => `Bravo ${n}! So smart!`, voice: 'mom' },
+    { name: 'Grandma Rita', img: 'assets/img/family_rita_heart.png', line: (n) => `Sending big love to ${n}!`, voice: 'mom' },
+    { name: 'Grandpa Sasha', img: 'assets/img/family_sasha1_cheer.png', line: (n) => `Way to go, superstar ${n}!`, voice: 'dad' },
+    { name: 'Saba Sasha', img: 'assets/img/family_sasha2_clap.png', line: (n) => `Clap clap clap for ${n}!`, voice: 'dad' },
+    { name: 'Aunt Anat', img: 'assets/img/family_anat_cheer.png', line: (n) => `You rock, ${n}!`, voice: 'mom' },
+    { name: 'Aunt Masha', img: 'assets/img/family_masha_cheer.png', line: (n) => `Big cheers from New Jersey, ${n}!`, voice: 'mom' },
+    { name: 'Uncle Avi', img: 'assets/img/family_avi_cheer.png', line: (n) => `Boom! Awesome math, ${n}!`, voice: 'dad' },
+    { name: 'Lian', img: 'assets/img/family_lian_cheer.png', line: (n) => `Yay ${n}! Let us play!`, voice: 'unicorn' },
+    { name: 'Danik', img: 'assets/img/family_danik_cheer.png', line: (n) => `Go ${n}! You got this!`, voice: 'dino' },
+  ];
+
+  root.innerHTML = `
+    <div class="scene-bg" style="background-image:url('${theme.bgImage}')"></div>
+    <div class="scene-scrim"></div>
+    <header class="topbar">
+      <div class="topbar-group">
+        <button class="pill-btn" id="ch-back">← Home</button>
+      </div>
+    </header>
+    <main class="screen screen-enter" style="align-items:center;">
+      <div class="game-card" style="width:100%;max-width:860px;">
+        <h2 style="margin:0;color:${theme.accentDark};">📣 Family Cheer Squad!</h2>
+        <div id="ch-banner" class="count-readout">Tap anyone for a cheer!</div>
+        <div class="cheer-grid">
+          ${cast
+            .map(
+              (c, i) => `
+            <button type="button" class="cheer-card" data-idx="${i}">
+              <img src="${c.img}" alt="${c.name}" />
+              <span>${c.name}</span>
+            </button>`
+            )
+            .join('')}
+        </div>
+      </div>
+    </main>
+  `;
+
+  root.querySelector('#ch-back').addEventListener('click', () => {
+    playSfx('tap', state.settings.soundEnabled, { themeId: theme.id });
+    onBack();
+  });
+
+  root.querySelectorAll('.cheer-card').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.getAttribute('data-idx'));
+      const c = cast[idx];
+      const msg = c.line(profile.name);
+      root.querySelector('#ch-banner').textContent = `${c.name}: "${msg}"`;
+      btn.classList.remove('cheer-bounce');
+      void btn.offsetWidth;
+      btn.classList.add('cheer-bounce');
+      playSfx('correct', state.settings.soundEnabled, { themeId: theme.id });
+      speak(msg, { enabled: state.settings.speechEnabled, character: c.voice });
+    });
+  });
+}

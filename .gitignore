@@ -1,0 +1,4 @@
+# Keep raw reference photo crops private and out of git!
+assets/refs/
+.DS_Store
+*.log

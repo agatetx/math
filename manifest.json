@@ -1,0 +1,24 @@
+{
+  "name": "Magic Math Friends",
+  "short_name": "Math Friends",
+  "description": "Adaptive interactive math adventure for kids with Unicorn Castle, Dino Valley, and family cartoon friends.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#fdf2f8",
+  "theme_color": "#7c3aed",
+  "icons": [
+    {
+      "src": "assets/img/unicorn_mascot.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "assets/img/trex_mascot.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
