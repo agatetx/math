@@ -27,7 +27,9 @@ const QUEST_3D = {
     finaleClip: 'story_uni_finale',
     npcs: [
       { z: -15, x: 2.3, img: 'assets/img/mascot_pikachu.png', clip: 'fam_pikachu', animal: 'unicorn', h: 2.1 },
+      { z: -25, x: -2.4, img: 'assets/img/mascot_skye.png', clip: 'fam_skye', animal: 'dog1', h: 2.1 },
       { z: -34, x: -2.5, img: 'assets/img/fullbody_mom.png', clip: 'story_uni_ch1_talk', animal: 'dog1', h: 3.6 },
+      { z: -66, x: -2.4, img: 'assets/img/mascot_chase.png', clip: 'fam_chase', animal: 'dog2', h: 2.2 },
       { z: -76, x: 2.5, img: 'assets/img/fullbody_dad.png', clip: 'story_uni_ch2_talk', animal: 'dog2', h: 3.8 },
       { z: -114, x: -2.5, img: 'assets/img/fullbody_helen.png', clip: 'story_uni_ch3_talk', animal: 'dog3', h: 3.5 },
     ],
@@ -56,7 +58,9 @@ const QUEST_3D = {
     finaleClip: 'story_dino_finale',
     npcs: [
       { z: -15, x: 2.3, img: 'assets/img/mascot_pikachu.png', clip: 'fam_pikachu', animal: 'dino', h: 2.1 },
+      { z: -25, x: -2.4, img: 'assets/img/mascot_chase.png', clip: 'fam_chase', animal: 'dog1', h: 2.2 },
       { z: -34, x: -2.5, img: 'assets/img/fullbody_dad.png', clip: 'story_dino_ch1_talk', animal: 'dog1', h: 3.8 },
+      { z: -66, x: -2.4, img: 'assets/img/mascot_skye.png', clip: 'fam_skye', animal: 'dog2', h: 2.1 },
       { z: -76, x: 2.5, img: 'assets/img/fullbody_mom.png', clip: 'story_dino_ch2_talk', animal: 'dino_rumble', h: 3.6 },
       { z: -114, x: -2.5, img: 'assets/img/fullbody_sasha1.png', clip: 'story_dino_ch3_talk', animal: 'dog2', h: 3.7 },
     ],
@@ -716,6 +720,8 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
       { img: 'assets/img/fullbody_dad.png', h: 3.6 },
       { img: 'assets/img/fullbody_helen.png', h: 3.3 },
       { img: 'assets/img/mascot_pikachu.png', h: 2.1 },
+      { img: 'assets/img/mascot_skye.png', h: 2.0 },
+      { img: 'assets/img/mascot_chase.png', h: 2.1 },
       { img: 'assets/img/cutout_family_tsocha_jump.png', h: 1.9 },
       { img: 'assets/img/cutout_family_billi_party.png', h: 1.9 },
     ];
