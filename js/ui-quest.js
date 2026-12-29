@@ -822,16 +822,6 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
     }
 
     // Interactive critter bushes
-    // Tap Baby Shark swimming in the river (x = 1385)!
-    if (Math.hypot(wx - 1385, sy - (floorY + 62)) < 75) {
-      sharkJumpUntil = performance.now() + 1400;
-      spawnSparks(1385, floorY + 25, 22);
-      spawnEmotes(1385, floorY - 10, ['🦈', '🎵', '💦']);
-      playSfx('pop', state.settings.soundEnabled, { themeId: qid });
-      speak('', { enabled: state.settings.speechEnabled, clipId: 'fam_babyshark' });
-      return;
-    }
-
     for (const b of bushes) {
       const sx = b.x - camX;
       if (sx < -80 || sx > W + 80) continue;
