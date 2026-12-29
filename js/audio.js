@@ -494,66 +494,110 @@ export function playCharacterChirp(character = 'unicorn', enabled = true) {
   });
 }
 
-// Warm Polyphonic Storybook Music Box (melody + gentle harmony pad — zero KB, 100% offline!)
+// Lush 4-Voice Storybook Harp + Kalimba + Warm Pad Music (Fairy Fountain / Animal Crossing feel!)
 let musicTimer = null;
 let musicStep = 0;
-const CHORDS_UNI = [
-  [523.25, 329.63],
-  [659.25, 392.0],
-  [783.99, 440.0],
-  [1046.5, 523.25],
-  [783.99, 440.0],
-  [659.25, 392.0],
-  [587.33, 349.23],
-  [783.99, 392.0],
+const PROG_UNI = [
+  // Cmaj9 -> Am9 -> Fmaj7 -> G6 arpeggio notes [harp, kalimba, pad1, pad2]
+  [523.25, 659.25, 261.63, 392.0],
+  [587.33, 783.99, 261.63, 392.0],
+  [659.25, 987.77, 261.63, 392.0],
+  [783.99, 1046.5, 261.63, 392.0],
+  [440.0, 659.25, 220.0, 329.63],
+  [523.25, 783.99, 220.0, 329.63],
+  [659.25, 880.0, 220.0, 329.63],
+  [783.99, 987.77, 220.0, 329.63],
+  [349.23, 523.25, 174.61, 261.63],
+  [440.0, 659.25, 174.61, 261.63],
+  [523.25, 783.99, 174.61, 261.63],
+  [659.25, 880.0, 174.61, 261.63],
+  [392.0, 587.33, 196.0, 293.66],
+  [493.88, 659.25, 196.0, 293.66],
+  [587.33, 783.99, 196.0, 293.66],
+  [659.25, 987.77, 196.0, 293.66],
 ];
-const CHORDS_DINO = [
-  [392.0, 246.94],
-  [493.88, 293.66],
-  [587.33, 329.63],
-  [783.99, 392.0],
-  [659.25, 329.63],
-  [587.33, 293.66],
-  [493.88, 246.94],
-  [523.25, 261.63],
+const PROG_DINO = [
+  // Gmaj -> Em7 -> Cmaj7 -> D6 playful marimba/harp adventure!
+  [392.0, 587.33, 196.0, 293.66],
+  [493.88, 659.25, 196.0, 293.66],
+  [587.33, 783.99, 196.0, 293.66],
+  [659.25, 880.0, 196.0, 293.66],
+  [329.63, 493.88, 164.81, 246.94],
+  [392.0, 587.33, 164.81, 246.94],
+  [493.88, 659.25, 164.81, 246.94],
+  [587.33, 783.99, 164.81, 246.94],
+  [261.63, 523.25, 130.81, 196.0],
+  [329.63, 659.25, 130.81, 196.0],
+  [392.0, 783.99, 130.81, 196.0],
+  [523.25, 659.25, 130.81, 196.0],
+  [293.66, 587.33, 146.83, 220.0],
+  [369.99, 659.25, 146.83, 220.0],
+  [440.0, 783.99, 146.83, 220.0],
+  [587.33, 880.0, 146.83, 220.0],
 ];
 
 export function setMusicPlaying(on, themeId = 'unicorn') {
   clearInterval(musicTimer);
   musicTimer = null;
   if (!on) return;
-  const chords = themeId === 'dino' ? CHORDS_DINO : CHORDS_UNI;
+  const prog = themeId === 'dino' ? PROG_DINO : PROG_UNI;
   musicTimer = setInterval(() => {
     const ctx = getCtx();
-    if (!ctx) return;
+    if (!ctx || ctx.state !== 'running') return;
     const now = ctx.currentTime;
-    const [lead, pad] = chords[musicStep % chords.length];
+    const step = musicStep % prog.length;
+    const [harp, kalimba, pad1, pad2] = prog[step];
     musicStep += 1;
 
-    // Gentle music-box bell lead
+    // Warm low-pass filter so tones sound acoustic & dreamy, never harsh
+    const lpf = ctx.createBiquadFilter();
+    lpf.type = 'lowpass';
+    lpf.frequency.setValueAtTime(1600, now);
+    lpf.connect(ctx.destination);
+
+    // 1. Plucked Harp Arpeggio
     const o1 = ctx.createOscillator();
     const g1 = ctx.createGain();
     o1.type = 'triangle';
-    o1.frequency.setValueAtTime(lead, now);
+    o1.frequency.setValueAtTime(harp, now);
     g1.gain.setValueAtTime(0.0005, now);
-    g1.gain.linearRampToValueAtTime(0.022, now + 0.03);
-    g1.gain.exponentialRampToValueAtTime(0.0005, now + 0.78);
+    g1.gain.linearRampToValueAtTime(0.026, now + 0.015);
+    g1.gain.exponentialRampToValueAtTime(0.0005, now + 0.72);
     o1.connect(g1);
-    g1.connect(ctx.destination);
+    g1.connect(lpf);
     o1.start(now);
-    o1.stop(now + 0.82);
+    o1.stop(now + 0.75);
 
-    // Warm soft sine harmony pad
-    const o2 = ctx.createOscillator();
-    const g2 = ctx.createGain();
-    o2.type = 'sine';
-    o2.frequency.setValueAtTime(pad, now);
-    g2.gain.setValueAtTime(0.0004, now);
-    g2.gain.linearRampToValueAtTime(0.015, now + 0.08);
-    g2.gain.exponentialRampToValueAtTime(0.0004, now + 0.9);
-    o2.connect(g2);
-    g2.connect(ctx.destination);
-    o2.start(now);
-    o2.stop(now + 0.95);
-  }, 600);
+    // 2. Shimmering Kalimba Bell on even beats
+    if (step % 2 === 0) {
+      const o2 = ctx.createOscillator();
+      const g2 = ctx.createGain();
+      o2.type = 'sine';
+      o2.frequency.setValueAtTime(kalimba, now + 0.18);
+      g2.gain.setValueAtTime(0.0004, now + 0.18);
+      g2.gain.linearRampToValueAtTime(0.016, now + 0.2);
+      g2.gain.exponentialRampToValueAtTime(0.0004, now + 0.88);
+      o2.connect(g2);
+      g2.connect(lpf);
+      o2.start(now + 0.18);
+      o2.stop(now + 0.92);
+    }
+
+    // 3. Lush Warm Chord Pad on bar downbeats
+    if (step % 4 === 0) {
+      [pad1, pad2].forEach((freq) => {
+        const op = ctx.createOscillator();
+        const gp = ctx.createGain();
+        op.type = 'sine';
+        op.frequency.setValueAtTime(freq, now);
+        gp.gain.setValueAtTime(0.0004, now);
+        gp.gain.linearRampToValueAtTime(0.018, now + 0.22);
+        gp.gain.exponentialRampToValueAtTime(0.0004, now + 1.55);
+        op.connect(gp);
+        gp.connect(lpf);
+        op.start(now);
+        op.stop(now + 1.6);
+      });
+    }
+  }, 420);
 }

@@ -14,6 +14,9 @@ import { renderMemoryMatch } from './ui-match.js';
 import { renderNumberTrace } from './ui-trace.js';
 import { renderTrophyCase, getTrophies } from './ui-trophies.js';
 import { renderBalanceScale } from './ui-scale.js';
+import { renderFeastGame } from './ui-feast.js';
+import { renderBubbleMeadow } from './ui-bubbles.js';
+import { initTouchFx, setTouchFxTheme } from './world-fx.js';
 import { openParentGate } from './ui-parent.js';
 import {
   createFlyingUnicornSVG,
@@ -395,16 +398,37 @@ function renderHome() {
       </div>
     </header>
     <main class="screen map-stage screen-enter">
-      <div class="mascot-hero-float">
-        <img id="mascot-tap" src="${theme.mascotImage}" alt="${theme.mascotName}" title="Tap me!" />
-        <div>
-          <h1 class="hero-title" style="font-size:clamp(1.6rem,3.2vw,2.2rem);">${profile.name}</h1>
-          <div style="font-size:1.25rem;letter-spacing:2px;">${'🌸'.repeat(Math.min(7, (profile.gardenDays || []).length || 1))}${'🌱'.repeat(Math.max(0, 7 - Math.min(7, (profile.gardenDays || []).length || 1)))}</div>
+      <div class="living-stage">
+        <div class="living-mascot-wrap">
+          <img
+            id="mascot-tap"
+            class="living-mascot-img"
+            src="${theme.mascotImage}"
+            data-idle="${theme.mascotImage}"
+            data-happy="${theme.id === 'unicorn' ? 'assets/img/unicorn_happy.png' : 'assets/img/trex_happy.png'}"
+            alt="${theme.mascotName}"
+            title="Tap me!"
+          />
+          <div class="living-name-pill">
+            <span>${profile.name}</span>
+            <span class="living-garden">${'🌸'.repeat(Math.min(5, (profile.gardenDays || []).length || 1))}</span>
+          </div>
         </div>
-      </div>
 
-      <div class="prereader-hub">
-        <button type="button" class="giant-play-btn" id="giant-play" aria-label="Play Adventure!">▶️</button>
+        <div class="toy-hero-row">
+          <button type="button" class="toy-card-btn toy-feast-btn" id="open-feast" aria-label="Hungry Feast">
+            <span class="toy-card-emoji">${theme.id === 'unicorn' ? '🧁' : '🍎'}</span>
+            <span class="toy-card-label">Feed ${theme.mascotName}!</span>
+          </button>
+
+          <button type="button" class="giant-play-btn" id="giant-play" aria-label="Play Adventure!">▶️</button>
+
+          <button type="button" class="toy-card-btn toy-bubble-btn" id="open-bubbles" aria-label="Bubble Pop">
+            <span class="toy-card-emoji">🫧</span>
+            <span class="toy-card-label">Bubbles!</span>
+          </button>
+        </div>
+
         <div class="big-portals">
           <button type="button" class="portal-btn" id="open-world" aria-label="Sticker World">
             <span class="portal-icon">🎨</span>
@@ -431,9 +455,19 @@ function renderHome() {
     </main>
   `;
 
-  appEl.querySelector('#mascot-tap').addEventListener('click', () => {
+  setTouchFxTheme(theme.id);
+
+  const mascotImg = appEl.querySelector('#mascot-tap');
+  mascotImg.addEventListener('click', () => {
+    mascotImg.src = mascotImg.getAttribute('data-happy');
+    mascotImg.classList.remove('mascot-joy-jump');
+    void mascotImg.offsetWidth;
+    mascotImg.classList.add('mascot-joy-jump');
+    setTimeout(() => {
+      if (mascotImg) mascotImg.src = mascotImg.getAttribute('data-idle');
+    }, 1100);
     playSfx('correct', state.settings.soundEnabled, { themeId: theme.id });
-    playCharacterChirp(theme.id === 'unicorn' ? 'unicorn' : 'dino', state.settings.soundEnabled);
+    playAnimalSound(theme.id === 'unicorn' ? 'unicorn' : 'dino', state.settings.soundEnabled);
     triggerConfetti(theme.id === 'unicorn' ? ['💖', '🦄', '✨', '🌈'] : ['🦖', '🌿', '⭐', '✨']);
     speak(
       theme.id === 'unicorn'
@@ -444,6 +478,18 @@ function renderHome() {
         character: theme.id === 'unicorn' ? 'unicorn' : 'dino',
       }
     );
+  });
+
+  appEl.querySelector('#open-feast').addEventListener('click', () => {
+    playSfx('levelup', state.settings.soundEnabled, { themeId: theme.id });
+    view = 'feast';
+    render();
+  });
+
+  appEl.querySelector('#open-bubbles').addEventListener('click', () => {
+    playSfx('pop', state.settings.soundEnabled, { themeId: theme.id });
+    view = 'bubbles';
+    render();
   });
 
   appEl.querySelector('#giant-play').addEventListener('click', () => {
@@ -986,6 +1032,38 @@ function render() {
       },
       onSave: () => saveState(state),
     });
+  } else if (view === 'feast') {
+    const profile = getActiveProfile(state);
+    const theme = THEMES[profile.theme] || THEMES.unicorn;
+    applyThemeVars(theme);
+    setTouchFxTheme(theme.id);
+    renderFeastGame(appEl, state, profile, {
+      onBack: () => {
+        view = 'home';
+        render();
+      },
+      onSave: () => saveState(state),
+      onCelebrate: () => {
+        triggerConfetti(theme.id === 'unicorn' ? ['💖', '🦄', '⭐', '🌈', '🧁'] : ['🦖', '⭐', '🍎', '🎉', '✨']);
+        showFamilyCameo(`Yay ${profile.name}! +2 ⭐!`);
+      },
+    });
+  } else if (view === 'bubbles') {
+    const profile = getActiveProfile(state);
+    const theme = THEMES[profile.theme] || THEMES.unicorn;
+    applyThemeVars(theme);
+    setTouchFxTheme(theme.id);
+    renderBubbleMeadow(appEl, state, profile, {
+      onBack: () => {
+        view = 'home';
+        render();
+      },
+      onSave: () => saveState(state),
+      onCelebrate: () => {
+        triggerConfetti(theme.id === 'unicorn' ? ['🫧', '💖', '🦄', '⭐'] : ['🫧', '🦖', '⭐', '🌿']);
+        showFamilyCameo(`Pop-tastic, ${profile.name}!`);
+      },
+    });
   } else if (view === 'world') {
     const profile = getActiveProfile(state);
     const theme = THEMES[profile.theme] || THEMES.unicorn;
@@ -1005,24 +1083,7 @@ setSpeakingListener((isTalking) => {
   if (avatar) avatar.classList.toggle('is-talking', isTalking);
 });
 
-// Magic touch sparkle burst wherever the child taps (paused inside drawing/tracing canvases!)
-document.addEventListener('pointerdown', (e) => {
-  if (e.target && e.target.tagName === 'CANVAS') return;
-  const icons = ['✨', '⭐', '💖'];
-  for (let i = 0; i < 3; i++) {
-    const sp = document.createElement('span');
-    sp.className = 'touch-spark';
-    sp.textContent = icons[i];
-    sp.style.left = `${e.clientX}px`;
-    sp.style.top = `${e.clientY}px`;
-    const ang = (Math.PI * 2 * i) / 3 + Math.random() * 0.7;
-    const dist = 26 + Math.random() * 26;
-    sp.style.setProperty('--dx', `${Math.cos(ang) * dist}px`);
-    sp.style.setProperty('--dy', `${Math.sin(ang) * dist - 12}px`);
-    document.body.appendChild(sp);
-    setTimeout(() => sp.remove(), 600);
-  }
-});
+initTouchFx();
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {

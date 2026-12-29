@@ -1,4 +1,4 @@
-const CACHE_NAME = 'magic-math-friends-v44';
+const CACHE_NAME = 'magic-math-friends-v50';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -20,6 +20,9 @@ const CORE_ASSETS = [
   './js/ui-trace.js',
   './js/ui-trophies.js',
   './js/ui-scale.js',
+  './js/ui-feast.js',
+  './js/ui-bubbles.js',
+  './js/world-fx.js',
   './js/particles.js',
   './js/ui-voice-studio.js',
   './js/ui-parent.js',
@@ -29,9 +32,13 @@ const CORE_ASSETS = [
   './assets/img/unicorn_bg.png',
   './assets/img/dino_bg.png',
   './assets/img/unicorn_mascot.png',
+  './assets/img/unicorn_happy.png',
+  './assets/img/unicorn_eat.png',
   './assets/img/princess_mascot.png',
   './assets/img/flying_unicorn.png',
   './assets/img/trex_mascot.png',
+  './assets/img/trex_happy.png',
+  './assets/img/trex_eat.png',
   './assets/img/trice_mascot.png',
   './assets/img/flying_dino.png',
   './assets/img/family_dad.png',
