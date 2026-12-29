@@ -1,5 +1,5 @@
 import { THEMES } from './config.js';
-import { playSfx, speak } from './audio.js';
+import { playSfx, speak, playAnimalSound } from './audio.js';
 
 export function renderFamilyCheers(root, state, profile, { onBack }) {
   const theme = THEMES[profile.theme] || THEMES.unicorn;
@@ -8,10 +8,10 @@ export function renderFamilyCheers(root, state, profile, { onBack }) {
   const cast = [
     { name: fn.mom || 'Mom', img: 'assets/img/family_mom_cheer.png', line: (n) => `I am so proud of you, ${n}! Big hug!`, voice: 'mom' },
     { name: fn.dad || 'Dad', img: 'assets/img/family_dad_cheer.png', line: (n) => `High five ${n}! You are a math genius!`, voice: 'dad' },
-    { name: fn.dog1 || 'Tsocha', img: 'assets/img/family_tsocha_jump.png', line: () => 'Woof woof! Good job!', voice: 'unicorn' },
-    { name: 'Billi', img: 'assets/img/family_billi_party.png', line: () => 'Arf arf! Tail wag cheer!', voice: 'dino' },
-    { name: 'Chaser', img: 'assets/img/family_chaser_jump.png', line: () => 'Bark bark! Yay!', voice: 'dino' },
-    { name: 'Lusi', img: 'assets/img/family_lusi_party.png', line: () => 'Woof! Party time!', voice: 'unicorn' },
+    { name: fn.dog1 || 'Tsocha', img: 'assets/img/family_tsocha_jump.png', line: () => 'Woof woof! Good job!', voice: 'unicorn', animal: 'dog1' },
+    { name: 'Billi', img: 'assets/img/family_billi_party.png', line: () => 'Arf arf! Tail wag cheer!', voice: 'dino', animal: 'dog2' },
+    { name: 'Chaser', img: 'assets/img/family_chaser_jump.png', line: () => 'Bark bark! Yay!', voice: 'dino', animal: 'dog1' },
+    { name: 'Lusi', img: 'assets/img/family_lusi_party.png', line: () => 'Woof! Party time!', voice: 'unicorn', animal: 'dog3' },
     { name: 'Grandma Helen', img: 'assets/img/family_helen_clap.png', line: (n) => `Bravo ${n}! So smart!`, voice: 'mom' },
     { name: 'Grandma Rita', img: 'assets/img/family_rita_heart.png', line: (n) => `Sending big love to ${n}!`, voice: 'mom' },
     { name: 'Grandpa Sasha', img: 'assets/img/family_sasha1_cheer.png', line: (n) => `Way to go, superstar ${n}!`, voice: 'dad' },
@@ -64,7 +64,11 @@ export function renderFamilyCheers(root, state, profile, { onBack }) {
       btn.classList.remove('cheer-bounce');
       void btn.offsetWidth;
       btn.classList.add('cheer-bounce');
-      playSfx('correct', state.settings.soundEnabled, { themeId: theme.id });
+      if (c.animal) {
+        playAnimalSound(c.animal, state.settings.soundEnabled);
+      } else {
+        playSfx('correct', state.settings.soundEnabled, { themeId: theme.id });
+      }
       speak(msg, { enabled: state.settings.speechEnabled, character: c.voice });
     });
   });

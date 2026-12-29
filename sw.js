@@ -1,4 +1,4 @@
-const CACHE_NAME = 'magic-math-friends-v40';
+const CACHE_NAME = 'magic-math-friends-v41';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -67,6 +67,20 @@ const CORE_ASSETS = [
   './assets/img/family_danik_cheer.png',
   './assets/img/mascot_fairy.png',
   './assets/img/mascot_dragon.png',
+  './assets/audio/sfx_dog_1.mp3',
+  './assets/audio/sfx_dog_2.mp3',
+  './assets/audio/sfx_dog_3.mp3',
+  './assets/audio/sfx_unicorn.mp3',
+  './assets/audio/sfx_dino.mp3',
+  './assets/audio/sfx_dino_rumble.mp3',
+  './assets/audio/greet_naomi.mp3',
+  './assets/audio/greet_nina.mp3',
+  './assets/audio/praise_0.mp3',
+  './assets/audio/praise_1.mp3',
+  './assets/audio/praise_2.mp3',
+  './assets/audio/praise_3.mp3',
+  './assets/audio/praise_4.mp3',
+  './assets/audio/praise_5.mp3',
 ];
 
 self.addEventListener('install', (event) => {

@@ -1,5 +1,5 @@
 import { THEMES } from './config.js';
-import { playSfx, speak } from './audio.js';
+import { playSfx, speak, playAnimalSound } from './audio.js';
 
 const OUTFITS = [
   { id: 'none', label: 'None', emoji: '✨', cost: 0, style: '' },
@@ -116,7 +116,7 @@ export function renderPetRoom(root, state, profile, { onBack, onSave }) {
     root.querySelector('#pet-hug').addEventListener('click', () => {
       pet.happiness = Math.min(100, pet.happiness + 16);
       onSave();
-      playSfx('sticker', state.settings.soundEnabled, { themeId: theme.id });
+      playAnimalSound(isUni ? 'unicorn' : 'dino', state.settings.soundEnabled);
       speak(`I love you, ${profile.name}! Best math buddy ever!`, { enabled: state.settings.speechEnabled, character: isUni ? 'unicorn' : 'dino' });
       syncMeters();
     });

@@ -133,6 +133,34 @@ export function registerAudioClips(clipIds = []) {
   for (const id of clipIds) CLIP_CACHE.set(id, true);
 }
 
+const ANIMAL_FILES = {
+  dog1: 'sfx_dog_1',
+  dog2: 'sfx_dog_2',
+  dog3: 'sfx_dog_3',
+  unicorn: 'sfx_unicorn',
+  dino: 'sfx_dino',
+  dino_rumble: 'sfx_dino_rumble',
+};
+
+let activeAnimalAudio = null;
+export function playAnimalSound(kind, enabled = true) {
+  if (!enabled) return;
+  const file = ANIMAL_FILES[kind];
+  if (!file) return;
+  try {
+    if (activeAnimalAudio) {
+      activeAnimalAudio.pause();
+      activeAnimalAudio.currentTime = 0;
+    }
+    const a = new Audio(`assets/audio/${file}.mp3`);
+    a.volume = 0.85;
+    activeAnimalAudio = a;
+    a.play().catch(() => {});
+  } catch {
+    /* ignore audio play errors */
+  }
+}
+
 let speakingCallback = null;
 export function setSpeakingListener(fn) {
   speakingCallback = fn;
@@ -142,23 +170,139 @@ function emitSpeaking(isSpeaking) {
   if (typeof speakingCallback === 'function') speakingCallback(isSpeaking);
 }
 
+// Smart matcher: maps app speech text to our 96 pre-recorded studio neural TTS MP3s!
+function matchNeuralClip(text, character = 'unicorn') {
+  if (!text) return null;
+  const raw = String(text).trim();
+  const low = raw.toLowerCase().replace(/[!?.,'"]/g, '').replace(/\s+/g, ' ').trim();
+
+  // 1. Numbers 0..30 (e.g. "7", "Number 7!", "7!")
+  const numMatch = low.match(/^(?:number )?(\d{1,2})$/);
+  if (numMatch) {
+    const n = Number(numMatch[1]);
+    if (n >= 0 && n <= 30) return `num_${n}`;
+  }
+
+  // 2. Greetings & Welcomes
+  if (low.includes('unicorn castle') && low.includes('naomi')) return 'greet_naomi';
+  if (low.includes('dino valley') && low.includes('nina')) return 'greet_nina';
+  if (low.includes('mom loves you')) return 'greet_mom';
+  if (low.includes('dad is cheering')) return 'greet_dad';
+  if (low.includes('woof') || low.includes('arf') || low.includes('bark')) return 'greet_dog';
+
+  // 3. Exact Praise Phrases
+  if (low.includes('yay you did it')) return 'praise_0';
+  if (low.includes('super smart')) return 'praise_1';
+  if (low.includes('woohoo amazing math')) return 'praise_2';
+  if (low.includes('math superstar')) return 'praise_3';
+  if (low.includes('knew you could do it')) return 'praise_4';
+  if (low.includes('big cheer')) return 'praise_5';
+
+  // 4. Exact Encouragements
+  if (low.includes('almost') && low.includes('count together')) return 'enc_0';
+  if (low.includes('good try') && low.includes('hint')) return 'enc_1';
+  if (low.includes('so close')) return 'enc_2';
+  if (low.includes('mistakes help')) return 'enc_3';
+
+  // 5. Level-ups & Personalized Cheers
+  if (low.includes('level') && low.includes('naomi')) return 'levelup_naomi';
+  if (low.includes('level') && low.includes('nina')) return 'levelup_nina';
+  if (low.includes('won the race') && low.includes('naomi')) return 'race_win_naomi';
+  if (low.includes('won the race') && low.includes('nina')) return 'race_win_nina';
+  if (low.includes('matched every single pair') && low.includes('naomi')) return 'match_all_naomi';
+  if (low.includes('matched every single pair') && low.includes('nina')) return 'match_all_nina';
+  if (low.startsWith('match')) return 'match_yay';
+  if (low.includes('zoom go go go')) return 'race_zoom';
+  if (low.includes('too heavy')) return 'scale_heavy';
+  if (low.includes('too light')) return 'scale_light';
+  if (low.includes('balanced')) return 'scale_balanced';
+
+  // 6. Pet Room
+  if (low.includes('earn stars for treats')) return 'pet_need_stars';
+  if (low.includes('yum thank you naomi')) return 'pet_yum_naomi';
+  if (low.includes('yum thank you nina')) return 'pet_yum_nina';
+  if (low.includes('sparkly and clean')) return 'pet_clean';
+  if (low.includes('best math buddy') && low.includes('naomi')) return 'pet_love_naomi';
+  if (low.includes('best math buddy') && low.includes('nina')) return 'pet_love_nina';
+  if (low.includes('sweet dreams sparkle')) return 'pet_sleep_sparkle';
+  if (low.includes('sweet dreams rexy')) return 'pet_sleep_rexy';
+
+  // 7. Shapes & Even/Odd
+  for (const sh of ['circle', 'square', 'triangle', 'star', 'heart', 'diamond', 'rectangle', 'oval', 'pentagon', 'hexagon']) {
+    if (low === sh) return `shape_${sh}`;
+  }
+  if (low === 'even') return 'word_even';
+  if (low === 'odd') return 'word_odd';
+
+  // 8. Family Cheers
+  if (low.includes('proud of you') || low.includes('big hug')) return 'cheer_mom';
+  if (low.includes('math genius') || low.includes('high five')) return 'cheer_dad';
+  if (low.includes('grandma') || low.includes('bravo') || low.includes('big love')) return 'cheer_grandma';
+  if (low.includes('grandpa') || low.includes('clap clap')) return 'cheer_grandpa';
+  if (low.includes('new jersey') || low.includes('you rock') || low.includes('awesome math')) return 'cheer_family';
+
+  // 9. Tracing & Core Game Prompts
+  if (low.includes('trace the number')) return 'prompt_trace';
+  if (low.includes('you traced the number')) return low.includes('naomi') ? 'yay_naomi' : 'yay_nina';
+  if (low.includes('how many altogether') || low.includes('add them')) return 'prompt_add';
+  if (low.includes('take away') || low.includes('how many are left')) return 'prompt_sub';
+  if (low.includes('which') && (low.includes('bigger') || low.includes('more'))) return 'prompt_bigger';
+  if (low.includes('ten frame') || low.includes('make 10') || low.includes('make ten')) return 'prompt_ten';
+  if (low.includes('bridge')) return 'prompt_bridge';
+  if (low.includes('pattern') || low.includes('comes next')) return 'prompt_pattern';
+  if (low.includes('even or odd') || low.includes('buddy')) return 'prompt_oddeven';
+  if (low.includes('shape') && low.includes('tap')) return 'prompt_shapes';
+  if (low.includes('clock') || low.includes('what time')) return 'prompt_clock';
+  if (low.includes('skip count') || low.includes('count by')) return 'prompt_skip';
+  if (low.includes('mystery') || low.includes('missing number')) return 'prompt_mystery';
+
+  // 10. Generic Yay / Celebrate fallback
+  if (low.includes('naomi') && (low.includes('yay') || low.includes('woohoo') || low.includes('hooray'))) return 'yay_naomi';
+  if (low.includes('nina') && (low.includes('yay') || low.includes('woohoo') || low.includes('hooray'))) return 'yay_nina';
+
+  return null;
+}
+
+let activeVoiceAudio = null;
 let lastCountSpeechAt = 0;
 
 export function speak(text, { enabled = true, character = 'unicorn', clipId = null, interrupt = true, isCount = false } = {}) {
   if (!enabled || !text) return;
 
-  // Debounce rapid counting taps so Web Speech never sounds choppy
+  // Debounce rapid counting taps so audio never sounds choppy
   if (isCount) {
     const now = performance.now();
-    if (now - lastCountSpeechAt < 260) return;
+    if (now - lastCountSpeechAt < 220) return;
     lastCountSpeechAt = now;
   }
 
-  if (clipId && CLIP_CACHE.get(clipId) === true) {
-    const audio = new Audio(`assets/audio/${clipId}.mp3`);
+  const resolvedClip = (clipId && CLIP_CACHE.get(clipId) === true) ? clipId : matchNeuralClip(text, character);
+  if (resolvedClip) {
+    if (interrupt) {
+      if (activeVoiceAudio) {
+        activeVoiceAudio.pause();
+        activeVoiceAudio.currentTime = 0;
+      }
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    }
+    const audio = new Audio(`assets/audio/${resolvedClip}.mp3`);
+    activeVoiceAudio = audio;
     emitSpeaking(true);
-    audio.onended = () => emitSpeaking(false);
-    audio.play().catch(() => speakViaWebSpeech(text, character, interrupt));
+    audio.onended = () => {
+      if (activeVoiceAudio === audio) activeVoiceAudio = null;
+      emitSpeaking(false);
+    };
+    audio.onerror = () => {
+      if (activeVoiceAudio === audio) activeVoiceAudio = null;
+      emitSpeaking(false);
+      speakViaWebSpeech(text, character, interrupt);
+    };
+    audio.play().catch(() => {
+      emitSpeaking(false);
+      speakViaWebSpeech(text, character, interrupt);
+    });
     return;
   }
 
@@ -166,6 +310,11 @@ export function speak(text, { enabled = true, character = 'unicorn', clipId = nu
 }
 
 export function stopSpeaking() {
+  if (activeVoiceAudio) {
+    activeVoiceAudio.pause();
+    activeVoiceAudio.currentTime = 0;
+    activeVoiceAudio = null;
+  }
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
   }

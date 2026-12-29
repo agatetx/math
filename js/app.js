@@ -1,6 +1,6 @@
 import { THEMES, SKILLS, STICKER_CATALOG, PRAISE_PHRASES, ENCOURAGE_PHRASES } from './config.js';
 import { loadState, saveState, getActiveProfile } from './storage.js';
-import { playSfx, speak, stopSpeaking, setSpeakingListener, setMusicPlaying, playCharacterChirp } from './audio.js';
+import { playSfx, speak, stopSpeaking, setSpeakingListener, setMusicPlaying, playCharacterChirp, playAnimalSound } from './audio.js';
 import { burstParticles } from './particles.js';
 import { generateQuestion, recordAttempt } from './math-engine.js';
 import { renderQuestionBody } from './ui-games.js';
@@ -195,10 +195,10 @@ function renderWelcome() {
       <div class="family-strip">
         <div class="family-chip" data-greet="Hi! Mom loves you!"><img src="assets/img/family_mom.png" alt="Mom" /> ${fn.mom}</div>
         <div class="family-chip" data-greet="Hey! Dad is cheering for you!"><img src="assets/img/family_dad.png" alt="Dad" /> ${fn.dad}</div>
-        <div class="family-chip" data-greet="Woof woof from Tsocha!"><img src="assets/img/family_dog_tsocha.png" alt="Tsocha" /> ${fn.dog1}</div>
-        <div class="family-chip" data-greet="Arf arf from Billi!"><img src="assets/img/family_billi.png" alt="Billi" /> Billi</div>
-        <div class="family-chip" data-greet="Bark bark from Chaser!"><img src="assets/img/family_chaser.png" alt="Chaser" /> Chaser</div>
-        <div class="family-chip" data-greet="Woof! Fluffy Lusi is ready!"><img src="assets/img/family_lusi.png" alt="Lusi" /> Lusi</div>
+        <div class="family-chip" data-animal="dog1" data-greet="Woof woof from Tsocha!"><img src="assets/img/family_dog_tsocha.png" alt="Tsocha" /> ${fn.dog1}</div>
+        <div class="family-chip" data-animal="dog2" data-greet="Arf arf from Billi!"><img src="assets/img/family_billi.png" alt="Billi" /> Billi</div>
+        <div class="family-chip" data-animal="dog1" data-greet="Bark bark from Chaser!"><img src="assets/img/family_chaser.png" alt="Chaser" /> Chaser</div>
+        <div class="family-chip" data-animal="dog3" data-greet="Woof! Fluffy Lusi is ready!"><img src="assets/img/family_lusi.png" alt="Lusi" /> Lusi</div>
       </div>
     </main>
   `;
@@ -223,7 +223,12 @@ function renderWelcome() {
   appEl.querySelectorAll('.family-chip[data-greet]').forEach((chip) => {
     chip.style.cursor = 'pointer';
     chip.addEventListener('click', () => {
-      playSfx('sticker', state.settings.soundEnabled);
+      const animal = chip.getAttribute('data-animal');
+      if (animal) {
+        playAnimalSound(animal, state.settings.soundEnabled);
+      } else {
+        playSfx('sticker', state.settings.soundEnabled);
+      }
       triggerConfetti(['💖', '⭐', '✨']);
       speak(chip.getAttribute('data-greet'), { enabled: state.settings.speechEnabled, character: 'unicorn' });
     });
@@ -326,6 +331,7 @@ function wireSkyFlyers(theme) {
         }
       }
       playSfx('hop', state.settings.soundEnabled, { themeId: theme.id });
+      playAnimalSound(isUni ? 'unicorn' : (Math.random() < 0.5 ? 'dino' : 'dino_rumble'), state.settings.soundEnabled);
       triggerConfetti(isUni ? ['💖', '🦄', '✨', '🌈'] : ['🦖', '⭐', '🌿', '✨']);
       speak(line, {
         enabled: state.settings.speechEnabled,
