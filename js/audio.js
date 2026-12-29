@@ -16,6 +16,32 @@ function getCtx() {
   return audioCtx;
 }
 
+// Unlock Web Audio on the very first tap/touch on Android & iOS tablets
+if (typeof window !== 'undefined') {
+  const unlock = () => {
+    const ctx = getCtx();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    try {
+      const silent = ctx.createBuffer(1, 1, 22050);
+      const src = ctx.createBufferSource();
+      src.buffer = silent;
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch {
+      /* ignore */
+    }
+    if (ctx.state === 'running') {
+      window.removeEventListener('pointerdown', unlock, true);
+      window.removeEventListener('touchstart', unlock, true);
+      window.removeEventListener('click', unlock, true);
+    }
+  };
+  window.addEventListener('pointerdown', unlock, { capture: true, passive: true });
+  window.addEventListener('touchstart', unlock, { capture: true, passive: true });
+  window.addEventListener('click', unlock, { capture: true, passive: true });
+}
+
 const SCALE_HZ = [523.25, 587.33, 659.25, 698.46, 783.99, 880.0, 987.77, 1046.5, 1174.66, 1318.51, 1396.91, 1567.98];
 
 export function playSfx(type, enabled = true, { step = 0, themeId = 'unicorn' } = {}) {
@@ -142,23 +168,64 @@ const ANIMAL_FILES = {
   dino_rumble: 'sfx_dino_rumble',
 };
 
-let activeAnimalAudio = null;
+const BUFFER_CACHE = new Map();
+const PENDING_LOADS = new Map();
+
+async function loadAudioBuffer(clipName) {
+  if (BUFFER_CACHE.has(clipName)) return BUFFER_CACHE.get(clipName);
+  if (PENDING_LOADS.has(clipName)) return PENDING_LOADS.get(clipName);
+
+  const ctx = getCtx();
+  if (!ctx) return null;
+
+  const p = fetch(`assets/audio/${clipName}.mp3`)
+    .then((res) => {
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.arrayBuffer();
+    })
+    .then((arr) => ctx.decodeAudioData(arr))
+    .then((decoded) => {
+      BUFFER_CACHE.set(clipName, decoded);
+      PENDING_LOADS.delete(clipName);
+      return decoded;
+    })
+    .catch((err) => {
+      PENDING_LOADS.delete(clipName);
+      throw err;
+    });
+
+  PENDING_LOADS.set(clipName, p);
+  return p;
+}
+
+let activeAnimalSource = null;
 export function playAnimalSound(kind, enabled = true) {
   if (!enabled) return;
   const file = ANIMAL_FILES[kind];
   if (!file) return;
-  try {
-    if (activeAnimalAudio) {
-      activeAnimalAudio.pause();
-      activeAnimalAudio.currentTime = 0;
-    }
-    const a = new Audio(`assets/audio/${file}.mp3`);
-    a.volume = 0.85;
-    activeAnimalAudio = a;
-    a.play().catch(() => {});
-  } catch {
-    /* ignore audio play errors */
-  }
+  const ctx = getCtx();
+  if (!ctx) return;
+  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+
+  loadAudioBuffer(file)
+    .then((buffer) => {
+      if (!buffer) return;
+      if (activeAnimalSource) {
+        try { activeAnimalSource.stop(); } catch { /* ignore */ }
+      }
+      const src = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      src.buffer = buffer;
+      gain.gain.value = 0.85;
+      src.connect(gain);
+      gain.connect(ctx.destination);
+      activeAnimalSource = src;
+      src.onended = () => {
+        if (activeAnimalSource === src) activeAnimalSource = null;
+      };
+      src.start(0);
+    })
+    .catch(() => {});
 }
 
 let speakingCallback = null;
@@ -263,7 +330,8 @@ function matchNeuralClip(text, character = 'unicorn') {
   return null;
 }
 
-let activeVoiceAudio = null;
+let activeVoiceSource = null;
+let voiceSeq = 0;
 let lastCountSpeechAt = 0;
 
 export function speak(text, { enabled = true, character = 'unicorn', clipId = null, interrupt = true, isCount = false } = {}) {
@@ -278,42 +346,57 @@ export function speak(text, { enabled = true, character = 'unicorn', clipId = nu
 
   const resolvedClip = (clipId && CLIP_CACHE.get(clipId) === true) ? clipId : matchNeuralClip(text, character);
   if (resolvedClip) {
+    const ctx = getCtx();
+    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    const mySeq = ++voiceSeq;
+
     if (interrupt) {
-      if (activeVoiceAudio) {
-        activeVoiceAudio.pause();
-        activeVoiceAudio.currentTime = 0;
+      if (activeVoiceSource) {
+        try { activeVoiceSource.stop(); } catch { /* ignore */ }
+        activeVoiceSource = null;
       }
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
       }
     }
-    const audio = new Audio(`assets/audio/${resolvedClip}.mp3`);
-    activeVoiceAudio = audio;
-    emitSpeaking(true);
-    audio.onended = () => {
-      if (activeVoiceAudio === audio) activeVoiceAudio = null;
-      emitSpeaking(false);
-    };
-    audio.onerror = () => {
-      if (activeVoiceAudio === audio) activeVoiceAudio = null;
-      emitSpeaking(false);
-      speakViaWebSpeech(text, character, interrupt);
-    };
-    audio.play().catch(() => {
-      emitSpeaking(false);
-      speakViaWebSpeech(text, character, interrupt);
-    });
-    return;
+
+    if (ctx) {
+      emitSpeaking(true);
+      loadAudioBuffer(resolvedClip)
+        .then((buffer) => {
+          if (!buffer || (interrupt && mySeq !== voiceSeq)) return;
+          if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+          const src = ctx.createBufferSource();
+          const gain = ctx.createGain();
+          src.buffer = buffer;
+          gain.gain.value = 1.0;
+          src.connect(gain);
+          gain.connect(ctx.destination);
+          activeVoiceSource = src;
+          src.onended = () => {
+            if (activeVoiceSource === src) {
+              activeVoiceSource = null;
+              emitSpeaking(false);
+            }
+          };
+          src.start(0);
+        })
+        .catch(() => {
+          if (mySeq === voiceSeq) emitSpeaking(false);
+          speakViaWebSpeech(text, character, interrupt);
+        });
+      return;
+    }
   }
 
   speakViaWebSpeech(text, character, interrupt);
 }
 
 export function stopSpeaking() {
-  if (activeVoiceAudio) {
-    activeVoiceAudio.pause();
-    activeVoiceAudio.currentTime = 0;
-    activeVoiceAudio = null;
+  voiceSeq += 1;
+  if (activeVoiceSource) {
+    try { activeVoiceSource.stop(); } catch { /* ignore */ }
+    activeVoiceSource = null;
   }
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'magic-math-friends-v41';
+const CACHE_NAME = 'magic-math-friends-v42';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -109,6 +109,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  if (event.request.headers.has('range')) return;
   event.respondWith(
     fetch(event.request)
       .then((response) => {
