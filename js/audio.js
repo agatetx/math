@@ -150,7 +150,7 @@ async function loadAudioBuffer(clipName) {
   const ctx = getCtx();
   if (!ctx) return null;
 
-  const p = fetch(`assets/audio/${clipName}.mp3?v=67`)
+  const p = fetch(`assets/audio/${clipName}.mp3?v=68`)
     .then((res) => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.arrayBuffer();
@@ -449,8 +449,8 @@ async function playClipSequence(clipIds, mySeq, interrupt) {
   }
 }
 
-export function speak(text, { enabled = true, character = 'unicorn', clipId = null, interrupt = true, isCount = false } = {}) {
-  if (!enabled || !text) return;
+export function speak(text, { enabled = true, character = 'unicorn', clipId = null, clipIds = null, interrupt = true, isCount = false } = {}) {
+  if (!enabled || (!text && !clipId && !(clipIds && clipIds.length))) return;
 
   // Debounce rapid counting taps so audio never sounds choppy
   if (isCount) {
@@ -459,7 +459,7 @@ export function speak(text, { enabled = true, character = 'unicorn', clipId = nu
     lastCountSpeechAt = now;
   }
 
-  const seq = clipId ? [clipId] : matchNeuralSequence(text, character);
+  const seq = (clipIds && clipIds.length) ? clipIds : (clipId ? [clipId] : matchNeuralSequence(text, character));
   if (seq && seq.length) {
     const mySeq = ++voiceSeq;
     if (interrupt) stopActiveSources();

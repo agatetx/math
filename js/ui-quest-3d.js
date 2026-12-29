@@ -25,8 +25,11 @@ const QUEST_3D = {
     heroAnimal: 'unicorn',
     stoneEmoji: '💎',
     treatEmoji: '🧁',
-    introClip: 'story_uni_intro_1',
-    finaleClip: 'story_uni_finale',
+    lockEmoji: '🔒',
+    openLockEmoji: '🔓',
+    introClip: 'narr_uni_intro',
+    finaleClip: 'narr_uni_finale',
+    afterClips: ['narr_uni_after_1', 'narr_uni_after_2', 'narr_uni_after_3'],
     npcs: [
       { z: -15, x: 2.3, img: 'assets/img/mascot_pikachu.png', clip: 'story_clue_uni', animal: 'unicorn', h: 2.1, joins: false },
       { z: -25, x: -2.4, img: 'assets/img/mascot_skye.png', clip: 'fam_skye', animal: 'dog1', h: 2.1, joins: true },
@@ -58,8 +61,11 @@ const QUEST_3D = {
     heroAnimal: 'dino',
     stoneEmoji: '🪨',
     treatEmoji: '🍓',
-    introClip: 'story_dino_intro_1',
-    finaleClip: 'story_dino_finale',
+    lockEmoji: '💎',
+    openLockEmoji: '💨',
+    introClip: 'narr_dino_intro',
+    finaleClip: 'narr_dino_finale',
+    afterClips: ['narr_dino_after_1', 'narr_dino_after_2', 'narr_dino_after_3'],
     npcs: [
       { z: -15, x: 2.3, img: 'assets/img/mascot_pikachu.png', clip: 'story_clue_dino', animal: 'dino', h: 2.1, joins: false },
       { z: -25, x: -2.4, img: 'assets/img/mascot_chase.png', clip: 'fam_chase', animal: 'dog1', h: 2.2, joins: true },
@@ -76,12 +82,37 @@ const QUEST_3D = {
   },
 };
 
+// 10 Enchanting Fairytale Stories (5 Unicorn Castle + 5 Dino Valley)
+// Each story has its own warm Narrator intro, story-linked math questions, chapter transitions, finale & themed visuals!
+const FAIRYTALE_STORIES = {
+  unicorn: [
+    { key: 'uni', icon: '👑', stone: '💎', treat: '🧁', lock: '🔒', openLock: '🔓' },
+    { key: 'u2',  icon: '🌈', stone: '🌟', treat: '🍭', lock: '☁️', openLock: '✨' },
+    { key: 'u3',  icon: '🎂', stone: '🌸', treat: '🦴', lock: '🎀', openLock: '🎉' },
+    { key: 'u4',  icon: '🌙', stone: '💫', treat: '🍪', lock: '🔮', openLock: '✨' },
+    { key: 'u5',  icon: '🎵', stone: '💎', treat: '🍓', lock: '🔔', openLock: '🎶' },
+  ],
+  dino: [
+    { key: 'dino', icon: '🥚', stone: '🪨', treat: '🍓', lock: '💎', openLock: '💨' },
+    { key: 'd2',   icon: '🍦', stone: '🪵', treat: '🍌', lock: '🧊', openLock: '💧' },
+    { key: 'd3',   icon: '🗺️', stone: '🐚', treat: '🍉', lock: '⚓', openLock: '✨' },
+    { key: 'd4',   icon: '⚡', stone: '🪨', treat: '🍎', lock: '⚡', openLock: '✨' },
+    { key: 'd5',   icon: '🐾', stone: '🪵', treat: '🥕', lock: '🏅', openLock: '🌟' },
+  ],
+};
+
 export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCelebrate }) {
   const theme = THEMES[profile.theme] || THEMES.unicorn;
   let qid = theme.id === 'dino' ? 'dino' : 'unicorn';
+  let storyIdx = { unicorn: (profile.questsCompleted || 0) % 5, dino: (profile.questsCompleted || 0) % 5 };
   let destroyed = false;
   let rafId = null;
   let renderer = null;
+
+  function activeStory() {
+    const list = FAIRYTALE_STORIES[qid];
+    return list[storyIdx[qid] % list.length];
+  }
 
   root.innerHTML = `
     <div id="quest-3d-mount" class="full-toy-canvas" style="background:#bae6fd;"></div>
@@ -95,6 +126,7 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
         <div class="quest-minimap-pill" id="q3-minimap"></div>
       </div>
       <div class="topbar-group">
+        <button class="pill-btn toy-pill" id="q3-story-next" aria-label="Next Fairytale">📖</button>
         <button class="pill-btn toy-pill" id="q3-switch" aria-label="Switch Quest">${qid === 'unicorn' ? '🦖' : '🦄'}</button>
         <button class="pill-btn toy-pill" id="q3-hear" aria-label="Hear Again">🔊</button>
       </div>
@@ -176,6 +208,21 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     return group;
   }
 
+  function getObstacleQuestionClips(ob) {
+    const p = ob.prob;
+    const sk = activeStory().key;
+    if (ob.bonus) {
+      return ['q_bonus_gate_pre', `n_${p.a}`, 'q_bonus_gate_mid', `n_${p.b}`, 'q_bonus_gate_post'];
+    }
+    if (ob.kind === 'bridge') {
+      return [`q_${sk}_bridge_pre`, `n_${p.a}`, 'n_and', `n_${p.b}`, `q_${sk}_bridge_post`];
+    }
+    if (ob.kind === 'blocker') {
+      return [`q_${sk}_blocker_pre`, `n_${p.a}`, 'n_and', `n_${p.b}`, `q_${sk}_blocker_post`];
+    }
+    return [`q_${sk}_gate_pre`, `n_${p.a}`, `q_${sk}_gate_mid`, `n_${p.b}`, `q_${sk}_gate_post`];
+  }
+
   function makeProblem(op) {
     const level = (profile.skills.addition && profile.skills.addition.level) || 1;
     const cap = level <= 1 ? 8 : level === 2 ? 10 : 12;
@@ -241,12 +288,12 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
 
   function updateMinimap() {
     const pct = Math.max(4, Math.min(96, (-heroZ / Math.abs(finaleZ + 4)) * 100));
-    const q = QUEST_3D[qid];
+    const st = activeStory();
     minimapEl.innerHTML = `
       <div class="mini-track">
         <div class="mini-fill" style="width:${pct}%;"></div>
         <span class="mini-hero" style="left:${pct}%;">${qid === 'unicorn' ? '🦄' : '🦖'}</span>
-        <span class="mini-goal">${q.icon}</span>
+        <span class="mini-goal">${st.icon}</span>
       </div>
     `;
   }
@@ -580,16 +627,17 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
       return g;
     });
 
+    const sk = activeStory().key;
     obstacles = [
-      { idx: 0, kind: 'bridge', stopZ: -40.5, z: -49, prob: p0, placed: 0, cleared: false, clearAnim: 0, planks: bridgePlanks, rescueMesh: rescueMeshes[0] },
-      { idx: 1, kind: 'blocker', stopZ: -81.5, z: -88, prob: p1, placed: 0, cleared: false, clearAnim: 0, mesh: blockerGroup, rescueMesh: rescueMeshes[1] },
-      { idx: 2, kind: 'gate', stopZ: -117.5, z: -124, prob: p2, placed: 0, cleared: false, clearAnim: 0, leftPivot, rightPivot, rescueMesh: rescueMeshes[2] },
+      { idx: 0, kind: 'bridge', stopZ: -40.5, z: -49, prob: p0, placed: 0, cleared: false, clearAnim: 0, planks: bridgePlanks, rescueMesh: rescueMeshes[0], afterClip: `narr_${sk}_after_1` },
+      { idx: 1, kind: 'blocker', stopZ: -81.5, z: -88, prob: p1, placed: 0, cleared: false, clearAnim: 0, mesh: blockerGroup, rescueMesh: rescueMeshes[1], afterClip: `narr_${sk}_after_2` },
+      { idx: 2, kind: 'gate', stopZ: -117.5, z: -124, prob: p2, placed: 0, cleared: false, clearAnim: 0, leftPivot, rightPivot, rescueMesh: rescueMeshes[2], afterClip: `narr_${sk}_after_3` },
     ];
 
     // Gradually longer quests: add bonus 3D gates & star arcs as Naomi & Nina complete more quests!
     for (let ex = 0; ex < extraStages; ex++) {
       const gz = -158 - ex * 36;
-      const pEx = makeProblem(ex % 2 === 0 ? 'add' : 'sub');
+      const pEx = makeProblem('sub');
       const gGrp = new THREE.Group();
       const lPiv = new THREE.Group(); lPiv.position.set(-3.4, 0, 0);
       const lD = new THREE.Mesh(new THREE.BoxGeometry(3.3, 5.2, 0.4), doorMat); lD.position.set(1.65, 2.6, 0); lPiv.add(lD);
@@ -606,8 +654,8 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
       bonusFriend.position.set(1.8, 0, gz - 6);
       scene.add(bonusFriend);
       obstacles.push({
-        idx: 2, kind: 'gate', stopZ: gz + 6.5, z: gz, prob: pEx, placed: 0, cleared: false, clearAnim: 0,
-        leftPivot: lPiv, rightPivot: rPiv, rescueMesh: bonusFriend,
+        idx: 2, kind: 'gate', bonus: true, stopZ: gz + 6.5, z: gz, prob: pEx, placed: 0, cleared: false, clearAnim: 0,
+        leftPivot: lPiv, rightPivot: rPiv, rescueMesh: bonusFriend, afterClip: `narr_${sk}_after_3`,
       });
     }
 
@@ -675,10 +723,11 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
 
     updateBag();
     updateMinimap();
-    lastSpoken = q.introClip;
-    showSpeaker(q.heroIdle, 4500);
+    const introClip = `narr_${sk}_intro`;
+    lastSpoken = introClip;
+    showSpeaker(q.heroIdle, 9000);
     playSfx('hop', state.settings.soundEnabled, { themeId: qid });
-    speak('', { enabled: state.settings.speechEnabled, clipId: q.introClip });
+    speak('', { enabled: state.settings.speechEnabled, clipId: introClip });
   }
 
   function getMinAllowedZ() {
@@ -707,15 +756,18 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     const eq = ob.kind === 'gate'
       ? `${ob.prob.a} − ${ob.prob.b} = ?`
       : `${ob.prob.a} + ${ob.prob.b} = ${ob.placed > 0 ? ob.placed : '?'}`;
+    const st = activeStory();
+    const itemIcon = ob.kind === 'bridge' ? st.stone : ob.kind === 'blocker' ? st.treat : (ob.bonus ? '⭐' : st.lock);
+    const subIcon = ob.bonus ? '✨' : st.openLock;
     const dots = ob.kind === 'gate'
-      ? `${'●'.repeat(Math.min(ob.prob.a, 10))} − ${'○'.repeat(Math.min(ob.prob.b, 8))}`
-      : `${'●'.repeat(Math.min(ob.prob.a, 8))} + ${'●'.repeat(Math.min(ob.prob.b, 8))}`;
+      ? `${itemIcon.repeat(Math.min(ob.prob.a, 10))} − ${subIcon.repeat(Math.min(ob.prob.b, 8))}`
+      : `${itemIcon.repeat(Math.min(ob.prob.a, 8))} + ${itemIcon.repeat(Math.min(ob.prob.b, 8))}`;
 
     const btnsHtml = ob.kind === 'gate'
       ? ob.prob.keys
           .map((v) => `<button type="button" class="q3-tok-btn q3-key-btn" data-val="${v}">🔑 ${v}</button>`)
           .join('')
-      : `<button type="button" class="q3-tok-btn q3-add-btn" id="q3-place-one">${ob.kind === 'bridge' ? q.stoneEmoji : q.treatEmoji} +1</button>`;
+      : `<button type="button" class="q3-tok-btn q3-add-btn" id="q3-place-one">${ob.kind === 'bridge' ? st.stone : st.treat} +1</button>`;
 
     puzzleHud.innerHTML = `
       <div class="q3-eq-row">
@@ -784,8 +836,13 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     if (onCelebrate) onCelebrate(qid);
 
     setTimeout(() => {
-      if (!destroyed) speak('', { enabled: state.settings.speechEnabled, clipId: r.clip });
-    }, 350);
+      if (!destroyed) {
+        const nextStory = ob.afterClip || r.clip;
+        lastSpoken = nextStory;
+        showSpeaker(r.img, 6500);
+        speak('', { enabled: state.settings.speechEnabled, clipId: nextStory });
+      }
+    }, 450);
 
     // Triumphantly march forward across the newly opened 3D path!
     setTimeout(() => {
@@ -805,7 +862,10 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     spawn3DConfetti(0, 3.0, finaleZ, 90);
     playSfx('levelup', state.settings.soundEnabled, { themeId: qid });
     playAnimalSound(q.heroAnimal, state.settings.soundEnabled);
-    speak('', { enabled: state.settings.speechEnabled, clipId: q.finaleClip });
+    const finClip = `narr_${activeStory().key}_finale`;
+    lastSpoken = finClip;
+    showSpeaker(q.heroHappy, 9000);
+    speak('', { enabled: state.settings.speechEnabled, clipId: finClip });
     if (onCelebrate) onCelebrate(qid);
 
     // Spawn full family & Pikachu dancing in a 3D celebration semicircle!
@@ -835,7 +895,10 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
         <button type="button" class="q3-tok-btn" id="q3-home">🏠</button>
       </div>
     `;
-    puzzleHud.querySelector('#q3-replay').addEventListener('click', () => build3DWorld());
+    puzzleHud.querySelector('#q3-replay').addEventListener('click', () => {
+      storyIdx[qid] = (storyIdx[qid] + 1) % FAIRYTALE_STORIES[qid].length;
+      build3DWorld();
+    });
     puzzleHud.querySelector('#q3-other').addEventListener('click', () => {
       qid = qid === 'unicorn' ? 'dino' : 'unicorn';
       switchBtn.textContent = qid === 'unicorn' ? '🦖' : '🦄';
@@ -939,6 +1002,12 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
   }
 
   root.querySelector('#q3-back').addEventListener('click', cleanupAndBack);
+  root.querySelector('#q3-story-next').addEventListener('click', () => {
+    stopSpeaking();
+    playSfx('tap', state.settings.soundEnabled);
+    storyIdx[qid] = (storyIdx[qid] + 1) % FAIRYTALE_STORIES[qid].length;
+    build3DWorld();
+  });
   switchBtn.addEventListener('click', () => {
     stopSpeaking();
     playSfx('tap', state.settings.soundEnabled);
@@ -947,9 +1016,12 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     build3DWorld();
   });
   root.querySelector('#q3-hear').addEventListener('click', () => {
+    const q = QUEST_3D[qid];
     if (activeObstacle !== null) {
-      speak(obstacles[activeObstacle].prob.spoken, { enabled: state.settings.speechEnabled, character: qid });
+      showSpeaker(q.heroIdle, 6500);
+      speak('', { enabled: state.settings.speechEnabled, clipIds: getObstacleQuestionClips(obstacles[activeObstacle]) });
     } else if (lastSpoken) {
+      showSpeaker(q.heroIdle, 6000);
       speak('', { enabled: state.settings.speechEnabled, clipId: lastSpoken });
     }
   });
@@ -1097,13 +1169,14 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
         foundOb = ob.idx;
         if (activeObstacle !== ob.idx) {
           activeObstacle = ob.idx;
-          lastSpoken = ob.prob.spoken;
+          const qClips = getObstacleQuestionClips(ob);
           renderPuzzleHud(ob);
           setTimeout(() => {
             if (!destroyed && activeObstacle === ob.idx && !ob.cleared) {
-              speak(ob.prob.spoken, { enabled: state.settings.speechEnabled, character: qid });
+              showSpeaker(q.heroIdle, 6500);
+              speak('', { enabled: state.settings.speechEnabled, clipIds: qClips });
             }
-          }, 700);
+          }, 450);
         }
         break;
       }
