@@ -28,20 +28,17 @@ export function renderFamilyCheers(root, state, profile, { onBack }) {
     <div class="scene-scrim"></div>
     <header class="topbar">
       <div class="topbar-group">
-        <button class="pill-btn" id="ch-back">← Home</button>
+        <button class="icon-btn" id="ch-back" aria-label="Home">🏠</button>
       </div>
     </header>
     <main class="screen screen-enter" style="align-items:center;">
       <div class="game-card" style="width:100%;max-width:860px;">
-        <h2 style="margin:0;color:${theme.accentDark};">📣 Family Cheer Squad!</h2>
-        <div id="ch-banner" class="count-readout">Tap anyone for a cheer!</div>
         <div class="cheer-grid">
           ${cast
             .map(
               (c, i) => `
-            <button type="button" class="cheer-card" data-idx="${i}">
+            <button type="button" class="cheer-card" data-idx="${i}" aria-label="${c.name}">
               <img src="${c.img}" alt="${c.name}" />
-              <span>${c.name}</span>
             </button>`
             )
             .join('')}
@@ -60,7 +57,6 @@ export function renderFamilyCheers(root, state, profile, { onBack }) {
       const idx = Number(btn.getAttribute('data-idx'));
       const c = cast[idx];
       const msg = c.line(profile.name);
-      root.querySelector('#ch-banner').textContent = `${c.name}: "${msg}"`;
       btn.classList.remove('cheer-bounce');
       void btn.offsetWidth;
       btn.classList.add('cheer-bounce');

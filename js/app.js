@@ -168,42 +168,38 @@ function renderWelcome() {
         <div class="pill-btn" style="pointer-events:none;opacity:0.85;font-size:0.9rem;padding:6px 14px;" id="app-version">${APP_VERSION}</div>
       </div>
       <div class="topbar-group">
-        <button class="pill-btn parent-hold-btn" id="parent-btn" title="Hold to open Parent Corner">
+        <button class="pill-btn parent-hold-btn" id="parent-btn" title="Hold for Grown-Ups" aria-label="Grown-Ups">
           <span class="parent-hold-fill"></span>
-          🔒 Grown-Ups (Hold)
+          🔒
         </button>
       </div>
     </header>
     <main class="screen" style="justify-content:center;">
-      <div class="welcome-header">
-        <h1 class="welcome-title">Magic Math Friends</h1>
-        <p class="welcome-sub">Who is playing today?</p>
-      </div>
       <div class="profile-grid">
         ${state.profiles
           .map((p) => {
             const t = THEMES[p.theme] || THEMES.unicorn;
             return `
-              <button class="profile-card ${p.theme}" data-pid="${p.id}" type="button">
+              <button class="profile-card ${p.theme}" data-pid="${p.id}" type="button" aria-label="${p.name}">
                 <div class="profile-avatar-wrap">
                   <img src="${t.mascotImage}" alt="${p.name}" />
                 </div>
                 <div class="profile-name">${p.name}</div>
                 <div class="profile-world-tag" style="background:${t.accentSoft};color:${t.accentDark};">
-                  ${t.name} • ⭐ ${p.stars}
+                  ⭐ ${p.stars}
                 </div>
               </button>
             `;
           })
           .join('')}
       </div>
-      <div class="family-strip">
-        <div class="family-chip" data-greet="Hi! Mom loves you!"><img src="assets/img/family_mom.png" alt="Mom" /> ${fn.mom}</div>
-        <div class="family-chip" data-greet="Hey! Dad is cheering for you!"><img src="assets/img/family_dad.png" alt="Dad" /> ${fn.dad}</div>
-        <div class="family-chip" data-animal="dog1" data-greet="Woof woof from Tsocha!"><img src="assets/img/family_dog_tsocha.png" alt="Tsocha" /> ${fn.dog1}</div>
-        <div class="family-chip" data-animal="dog2" data-greet="Arf arf from Billi!"><img src="assets/img/family_billi.png" alt="Billi" /> Billi</div>
-        <div class="family-chip" data-animal="dog1" data-greet="Bark bark from Chaser!"><img src="assets/img/family_chaser.png" alt="Chaser" /> Chaser</div>
-        <div class="family-chip" data-animal="dog3" data-greet="Woof! Fluffy Lusi is ready!"><img src="assets/img/family_lusi.png" alt="Lusi" /> Lusi</div>
+      <div class="family-strip family-strip-notext">
+        <div class="family-chip family-photo-only" data-greet="Hi! Mom loves you!" title="${fn.mom}"><img src="assets/img/family_mom.png" alt="${fn.mom}" /></div>
+        <div class="family-chip family-photo-only" data-greet="Hey! Dad is cheering for you!" title="${fn.dad}"><img src="assets/img/family_dad.png" alt="${fn.dad}" /></div>
+        <div class="family-chip family-photo-only" data-animal="dog1" data-greet="Woof woof from Tsocha!" title="${fn.dog1}"><img src="assets/img/family_dog_tsocha.png" alt="${fn.dog1}" /></div>
+        <div class="family-chip family-photo-only" data-animal="dog2" data-greet="Arf arf from Billi!" title="Billi"><img src="assets/img/family_billi.png" alt="Billi" /></div>
+        <div class="family-chip family-photo-only" data-animal="dog1" data-greet="Bark bark from Chaser!" title="Chaser"><img src="assets/img/family_chaser.png" alt="Chaser" /></div>
+        <div class="family-chip family-photo-only" data-animal="dog3" data-greet="Woof! Fluffy Lusi is ready!" title="Lusi"><img src="assets/img/family_lusi.png" alt="Lusi" /></div>
       </div>
     </main>
   `;
@@ -387,7 +383,7 @@ function renderHome() {
     ${renderSkyFlyers(theme)}
     <header class="topbar">
       <div class="topbar-group">
-        <button class="pill-btn" id="switch-btn">👥 Switch</button>
+        <button class="icon-btn" id="switch-btn" aria-label="Switch">👥</button>
         <div class="star-badge">⭐ ${profile.stars}</div>
       </div>
       <div class="topbar-group">
@@ -420,37 +416,30 @@ function renderHome() {
         <div class="toy-hero-row">
           <button type="button" class="toy-card-btn toy-feast-btn" id="open-feast" aria-label="Hungry Feast">
             <span class="toy-card-emoji">${theme.id === 'unicorn' ? '🧁' : '🍎'}</span>
-            <span class="toy-card-label">Feed ${theme.mascotName}!</span>
           </button>
 
           <button type="button" class="giant-play-btn" id="giant-play" aria-label="Play Adventure!">▶️</button>
 
           <button type="button" class="toy-card-btn toy-bubble-btn" id="open-bubbles" aria-label="Bubble Pop">
             <span class="toy-card-emoji">🫧</span>
-            <span class="toy-card-label">Bubbles!</span>
           </button>
         </div>
 
         <div class="big-portals">
-          <button type="button" class="portal-btn" id="open-world" aria-label="Sticker World">
+          <button type="button" class="portal-btn portal-icon-only" id="open-world" aria-label="Sticker World">
             <span class="portal-icon">🎨</span>
-            <span class="portal-sub">Stickers</span>
           </button>
-          <button type="button" class="portal-btn" id="open-pet" aria-label="Pet Room">
+          <button type="button" class="portal-btn portal-icon-only" id="open-pet" aria-label="Pet Room">
             <span class="portal-icon">🐾</span>
-            <span class="portal-sub">${theme.mascotName}</span>
           </button>
-          <button type="button" class="portal-btn" id="open-cheers" aria-label="Family Cheers">
+          <button type="button" class="portal-btn portal-icon-only" id="open-cheers" aria-label="Family Cheers">
             <span class="portal-icon">👨‍👩‍👧‍👧</span>
-            <span class="portal-sub">Family</span>
           </button>
-          <button type="button" class="portal-btn" id="open-draw" aria-label="Magic Draw">
+          <button type="button" class="portal-btn portal-icon-only" id="open-draw" aria-label="Magic Draw">
             <span class="portal-icon">✏️</span>
-            <span class="portal-sub">Draw</span>
           </button>
-          <button type="button" class="portal-btn" id="open-allgames" aria-label="All Games">
+          <button type="button" class="portal-btn portal-icon-only" id="open-allgames" aria-label="All Games">
             <span class="portal-icon">🎮</span>
-            <span class="portal-sub">Games</span>
           </button>
         </div>
       </div>
@@ -578,18 +567,18 @@ function renderAllGames() {
     <div class="scene-scrim"></div>
     <header class="topbar">
       <div class="topbar-group">
-        <button class="pill-btn" id="ag-back">← Home</button>
+        <button class="icon-btn" id="ag-back" aria-label="Home">🏠</button>
         <div class="star-badge">⭐ ${profile.stars}</div>
       </div>
     </header>
     <main class="screen screen-enter" style="gap:16px;">
       <nav class="playroom-dock" aria-label="Arcade games">
-        <button class="dock-btn" id="open-race">🏁 Race!</button>
-        <button class="dock-btn" id="open-scale">⚖️ Scale!</button>
-        <button class="dock-btn" id="open-arcade">⭐ Catch!</button>
-        <button class="dock-btn" id="open-match">🃏 Match!</button>
-        <button class="dock-btn" id="open-trace">✍️ Trace!</button>
-        <button class="dock-btn" id="open-trophies">🏆 ${trpCount}</button>
+        <button class="dock-btn dock-icon-only" id="open-race" aria-label="Race">🏁</button>
+        <button class="dock-btn dock-icon-only" id="open-scale" aria-label="Balance Scale">⚖️</button>
+        <button class="dock-btn dock-icon-only" id="open-arcade" aria-label="Star Catcher">⭐</button>
+        <button class="dock-btn dock-icon-only" id="open-match" aria-label="Memory Match">🃏</button>
+        <button class="dock-btn dock-icon-only" id="open-trace" aria-label="Trace Numbers">✍️</button>
+        <button class="dock-btn dock-icon-only" id="open-trophies" aria-label="Trophies">🏆 ${trpCount}</button>
       </nav>
       <section class="map-islands" style="margin-top:0;">
         ${SKILLS.map((sk) => {
@@ -598,10 +587,8 @@ function renderAllGames() {
             `<span class="skill-dot ${i < st.level ? 'filled' : ''}"></span>`
           ).join('');
           return `
-            <button class="island-btn" data-skill="${sk.id}" type="button">
-              <span class="island-badge">Lv. ${st.level}</span>
-              <div class="skill-emoji">${sk.emoji}</div>
-              <div class="skill-name">${sk.label}</div>
+            <button class="island-btn island-icon-only" data-skill="${sk.id}" type="button" aria-label="${sk.label}">
+              <div class="skill-emoji" style="font-size:3rem;">${sk.emoji}</div>
               <div class="skill-dots">${dots}</div>
             </button>
           `;
@@ -773,11 +760,11 @@ function renderPlay() {
     ${renderSkyFlyers(theme)}
     <header class="topbar">
       <div class="topbar-group">
-        <button class="pill-btn" id="play-back">← Home</button>
+        <button class="icon-btn" id="play-back" aria-label="Home">🏠</button>
         <div class="star-badge">⭐ <span id="play-stars">${profile.stars}</span></div>
       </div>
       <div class="topbar-group">
-        <span class="pill-btn" style="cursor:default;">${skill.emoji} Lv.${session.question.level}</span>
+        <span class="pill-btn" style="cursor:default;font-size:1.3rem;">${skill.emoji}</span>
       </div>
     </header>
     <main class="screen">
@@ -788,7 +775,7 @@ function renderPlay() {
             <span class="trail-walker" style="left:${pct}%;">${theme.hopEmoji}</span>
             <span class="trail-goal">🎁</span>
           </div>
-          <button class="pill-btn" id="hint-btn" style="min-height:44px;padding:0 14px;font-size:0.95rem;">💡 Hint</button>
+          <button class="icon-btn" id="hint-btn" aria-label="Hint" style="width:48px;height:48px;font-size:1.5rem;">💡</button>
         </div>
         <div id="question-body" style="width:100%;display:flex;flex-direction:column;align-items:center;gap:14px;"></div>
       </div>

@@ -23,16 +23,15 @@ export function renderPetRoom(root, state, profile, { onBack, onSave }) {
       <div class="scene-scrim"></div>
       <header class="topbar">
         <div class="topbar-group">
-          <button class="pill-btn" id="pet-back">← Home</button>
+          <button class="icon-btn" id="pet-back" aria-label="Home">🏠</button>
           <div class="star-badge">⭐ <span id="pet-stars">${profile.stars}</span></div>
         </div>
       </header>
       <main class="screen screen-enter" style="align-items:center;">
         <div class="game-card" style="max-width:640px;width:100%;">
-          <h2 style="margin:0;color:${theme.accentDark};">${theme.mascotName}'s Cozy Room</h2>
           <div class="pet-meters">
-            <div class="pet-meter"><span>🍎 Fullness</span><div class="meter-bar"><div class="meter-fill" id="meter-full" style="width:${pet.fullness}%;background:#22c55e;"></div></div></div>
-            <div class="pet-meter"><span>💖 Happy</span><div class="meter-bar"><div class="meter-fill" id="meter-happy" style="width:${pet.happiness}%;background:#ec4899;"></div></div></div>
+            <div class="pet-meter"><span style="font-size:1.5rem;">🍎</span><div class="meter-bar"><div class="meter-fill" id="meter-full" style="width:${pet.fullness}%;background:#22c55e;"></div></div></div>
+            <div class="pet-meter"><span style="font-size:1.5rem;">💖</span><div class="meter-bar"><div class="meter-fill" id="meter-happy" style="width:${pet.happiness}%;background:#ec4899;"></div></div></div>
           </div>
 
           <div class="pet-stage" id="pet-stage">
@@ -41,23 +40,21 @@ export function renderPetRoom(root, state, profile, { onBack, onSave }) {
           </div>
 
           <div class="pet-actions">
-            <button class="world-cta" id="pet-feed" style="min-height:54px;padding:0 18px;font-size:1rem;">${isUni ? '🧁 Feed (1⭐)' : '🍎 Feed (1⭐)'}</button>
-            <button class="pill-btn" id="pet-brush">🪥 Brush</button>
-            <button class="pill-btn" id="pet-hug">🤗 Hug</button>
-            <button class="pill-btn" id="pet-nap">😴 Nap</button>
+            <button class="world-cta" id="pet-feed" style="min-height:58px;padding:0 20px;font-size:1.35rem;" aria-label="Feed">${isUni ? '🧁 1⭐' : '🍎 1⭐'}</button>
+            <button class="icon-btn" id="pet-brush" aria-label="Brush" style="width:58px;height:58px;font-size:1.7rem;">🪥</button>
+            <button class="icon-btn" id="pet-hug" aria-label="Hug" style="width:58px;height:58px;font-size:1.7rem;">🤗</button>
+            <button class="icon-btn" id="pet-nap" aria-label="Nap" style="width:58px;height:58px;font-size:1.7rem;">😴</button>
           </div>
 
           <div style="width:100%;text-align:center;margin-top:6px;">
-            <div style="font-weight:800;font-size:0.95rem;color:#4b5563;margin-bottom:8px;">Dress Up ${theme.mascotName}!</div>
             <div class="outfit-row">
               ${OUTFITS.map((o) => {
                 const owned = pet.unlockedOutfits.includes(o.id) || o.cost === 0;
                 const active = pet.outfit === o.id;
                 return `
-                  <button class="sticker-tile ${owned ? 'unlocked' : ''}" data-oid="${o.id}" style="${active ? 'outline:4px solid var(--accent);' : ''}width:86px;">
-                    <div class="tile-emoji" style="line-height:40px;font-size:1.9rem;">${o.emoji}</div>
-                    <span>${o.label}</span>
-                    ${owned ? '' : `<span class="cost-chip">⭐ ${o.cost}</span>`}
+                  <button class="sticker-tile ${owned ? 'unlocked' : ''}" data-oid="${o.id}" aria-label="${o.label}" style="${active ? 'outline:4px solid var(--accent);' : ''}width:74px;height:74px;justify-content:center;">
+                    <div class="tile-emoji" style="line-height:42px;font-size:2.1rem;">${o.emoji}</div>
+                    ${owned ? '' : `<span class="cost-chip">⭐${o.cost}</span>`}
                   </button>
                 `;
               }).join('')}

@@ -3014,3 +3014,48 @@ html, body {
   color: var(--accent);
   line-height: 1;
 }
+
+
+/* === v53 ZERO-TEXT ICON-FIRST PRE-READER NAVIGATION === */
+.family-strip-notext {
+  gap: 14px;
+}
+
+.family-photo-only {
+  padding: 5px !important;
+  border-radius: 50% !important;
+  width: 68px;
+  height: 68px;
+  justify-content: center;
+}
+
+.family-photo-only img {
+  width: 58px !important;
+  height: 58px !important;
+}
+
+.portal-icon-only {
+  width: clamp(68px, 14vw, 84px) !important;
+  height: clamp(68px, 14vw, 84px) !important;
+  border-radius: 50% !important;
+  padding: 0 !important;
+  justify-content: center;
+}
+
+.portal-icon-only .portal-icon {
+  font-size: clamp(2.1rem, 5vw, 2.7rem) !important;
+}
+
+.dock-icon-only {
+  font-size: 1.7rem !important;
+  min-width: 62px;
+  min-height: 58px;
+  padding: 8px 16px !important;
+  border-radius: 22px !important;
+}
+
+.island-icon-only {
+  min-height: 112px !important;
+  justify-content: center !important;
+  gap: 10px !important;
+}
