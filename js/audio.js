@@ -124,35 +124,7 @@ export function playSfx(type, enabled = true, { step = 0, themeId = 'unicorn' } 
   }
 }
 
-let cachedVoices = [];
-function loadVoices() {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
-  cachedVoices = window.speechSynthesis.getVoices() || [];
-  return cachedVoices;
-}
-if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-  loadVoices();
-  window.speechSynthesis.onvoiceschanged = loadVoices;
-}
-
-function pickVoice(character = 'unicorn') {
-  const voices = cachedVoices.length ? cachedVoices : loadVoices();
-  const en = voices.filter((v) => v.lang && v.lang.toLowerCase().startsWith('en'));
-  if (!en.length) return null;
-
-  const natural = en.filter((v) =>
-    /natural|neural|premium|enhanced|samantha|ava|allison|aria|jenny|zira|karen|moira|tessa|google us english|google uk english/i.test(
-      v.name
-    )
-  );
-  const pool = natural.length ? natural : en.filter((v) => !/espeak|festival|flite/i.test(v.name));
-  const best = pool.length ? pool : en;
-
-  if (character === 'dad') {
-    return best.find((v) => /daniel|andrew|guy|david|alex|male|google uk english male/i.test(v.name)) || best[0];
-  }
-  return best.find((v) => /aria|jenny|ava|samantha|karen|moira|tessa|google us english/i.test(v.name)) || best[0];
-}
+// Web Speech API completely removed — 100% studio child neural voice (AnaNeural) + real animal sounds!
 
 const CLIP_CACHE = new Map();
 export function registerAudioClips(clipIds = []) {
@@ -178,7 +150,7 @@ async function loadAudioBuffer(clipName) {
   const ctx = getCtx();
   if (!ctx) return null;
 
-  const p = fetch(`assets/audio/${clipName}.mp3`)
+  const p = fetch(`assets/audio/${clipName}.mp3?v=44`)
     .then((res) => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.arrayBuffer();
@@ -311,13 +283,26 @@ function matchNeuralSequence(text, character = 'unicorn') {
   if (low.includes('dad is cheering')) return ['greet_dad'];
   if (low.includes('woof') || low.includes('arf') || low.includes('bark')) return ['greet_dog'];
 
-  // 4. World Hotspots & Flyers
+  // 4. World Hotspots, Mascot Tap, Navigation & Flyers
+  if (low.includes('tap the big play button') && low.includes('naomi')) return ['mascot_play_naomi'];
+  if (low.includes('tap the big play button') && low.includes('nina')) return ['mascot_play_nina'];
+  if (low.includes('time to draw')) return ['nav_draw'];
+  if (low.includes('family for a big cheer')) return ['nav_cheers'];
+  if (low.includes('sparkles cozy room') || (low.includes('cozy room') && low.includes('sparkle'))) return ['nav_pet_sparkle'];
+  if (low.includes('rexys cozy room') || (low.includes('cozy room') && low.includes('rexy'))) return ['nav_pet_rexy'];
+  if (low.includes('pick any math game')) return ['nav_allgames'];
+  if (low.includes('on your mark')) return ['nav_race'];
+  if (low.includes('balance the magic scale')) return ['nav_scale'];
+  if (low.includes('catch the falling')) return ['nav_arcade'];
+  if (low.includes('memory match')) return ['nav_match'];
+  if (low.includes('glowing numbers')) return ['nav_trace'];
+  if (low.includes('shiny trophies')) return ['nav_trophies'];
   if (low.includes('rainbow shower') || low.includes('make a wish')) return ['hotspot_uni'];
   if (low.includes('sunny skies')) return ['hotspot_dino'];
-  if (low.includes('sparkle') || low.includes('glitter') || low.includes('flutter') || low.includes('twinkle')) {
+  if (low.includes('sparkle') || low.includes('glitter') || low.includes('flutter') || low.includes('twinkle') || low.includes('flying unicorn') || low.includes('magic wings')) {
     return [Math.random() < 0.5 ? 'flyer_uni_1' : 'flyer_uni_2'];
   }
-  if (low.includes('roar') || low.includes('stomp') || low.includes('dino') || low.includes('soar')) {
+  if (low.includes('roar') || low.includes('rawr') || low.includes('stomp') || low.includes('dino') || low.includes('comet') || low.includes('soar')) {
     return [Math.random() < 0.5 ? 'flyer_dino_1' : 'flyer_dino_2'];
   }
 
@@ -401,40 +386,54 @@ function matchNeuralSequence(text, character = 'unicorn') {
   return null;
 }
 
-let activeVoiceSource = null;
+let activeVoiceSources = [];
 let voiceSeq = 0;
 let lastCountSpeechAt = 0;
+
+function stopActiveSources() {
+  for (const s of activeVoiceSources) {
+    try { s.stop(); } catch { /* ignore */ }
+  }
+  activeVoiceSources = [];
+}
 
 async function playClipSequence(clipIds, mySeq, interrupt) {
   const ctx = getCtx();
   if (!ctx) return;
-  if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+  if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
 
   emitSpeaking(true);
   try {
-    // Pre-fetch all clips in sequence in parallel so transitions are gapless!
-    const buffers = await Promise.all(clipIds.map((id) => loadAudioBuffer(id).catch(() => null)));
-    for (const buf of buffers) {
-      if (interrupt && mySeq !== voiceSeq) return;
-      if (!buf) continue;
-      if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
-      await new Promise((resolve) => {
-        if (interrupt && mySeq !== voiceSeq) { resolve(); return; }
-        const src = ctx.createBufferSource();
-        const gain = ctx.createGain();
-        src.buffer = buf;
-        gain.gain.value = 1.0;
-        src.connect(gain);
-        gain.connect(ctx.destination);
-        activeVoiceSource = src;
-        src.onended = () => {
-          if (activeVoiceSource === src) activeVoiceSource = null;
-          resolve();
-        };
-        src.start(0);
-      });
+    // Pre-fetch & decode all clips in parallel so chained equations play gaplessly!
+    const buffers = (await Promise.all(clipIds.map((id) => loadAudioBuffer(id).catch(() => null)))).filter(Boolean);
+    if (!buffers.length || (interrupt && mySeq !== voiceSeq)) {
+      if (mySeq === voiceSeq) emitSpeaking(false);
+      return;
     }
-  } finally {
+    if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
+
+    let startAt = ctx.currentTime + 0.015;
+    const sources = [];
+    for (const buf of buffers) {
+      const src = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      src.buffer = buf;
+      gain.gain.value = 1.0;
+      src.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(startAt);
+      sources.push(src);
+      startAt += buf.duration + 0.035;
+    }
+    activeVoiceSources = sources;
+    const lastSrc = sources[sources.length - 1];
+    lastSrc.onended = () => {
+      if (mySeq === voiceSeq) {
+        activeVoiceSources = [];
+        emitSpeaking(false);
+      }
+    };
+  } catch {
     if (mySeq === voiceSeq) emitSpeaking(false);
   }
 }
@@ -452,54 +451,19 @@ export function speak(text, { enabled = true, character = 'unicorn', clipId = nu
   const seq = (clipId && CLIP_CACHE.get(clipId) === true) ? [clipId] : matchNeuralSequence(text, character);
   if (seq && seq.length) {
     const mySeq = ++voiceSeq;
-    if (interrupt && activeVoiceSource) {
-      try { activeVoiceSource.stop(); } catch { /* ignore */ }
-      activeVoiceSource = null;
-    }
+    if (interrupt) stopActiveSources();
     playClipSequence(seq, mySeq, interrupt);
     return;
   }
 
-  // Never play ugly robotic browser speechSynthesis — play a cute melodic chirp instead!
+  // Never use browser TTS — play a cute melodic chirp if an unrecognized string ever arrives!
   playCharacterChirp(character, true);
 }
 
 export function stopSpeaking() {
   voiceSeq += 1;
-  if (activeVoiceSource) {
-    try { activeVoiceSource.stop(); } catch { /* ignore */ }
-    activeVoiceSource = null;
-  }
+  stopActiveSources();
   emitSpeaking(false);
-}
-
-function speakViaWebSpeech(text, character = 'unicorn', interrupt = true) {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  if (interrupt) window.speechSynthesis.cancel();
-
-  const utter = new SpeechSynthesisUtterance(text);
-  const voice = pickVoice(character);
-  if (voice) utter.voice = voice;
-
-  if (character === 'unicorn' || character === 'princess') {
-    utter.pitch = 1.1;
-    utter.rate = 0.98;
-  } else if (character === 'dino') {
-    utter.pitch = 1.0;
-    utter.rate = 0.96;
-  } else if (character === 'dad') {
-    utter.pitch = 0.94;
-    utter.rate = 0.98;
-  } else {
-    utter.pitch = 1.04;
-    utter.rate = 0.98;
-  }
-
-  utter.volume = 1;
-  utter.onstart = () => emitSpeaking(true);
-  utter.onend = () => emitSpeaking(false);
-  utter.onerror = () => emitSpeaking(false);
-  window.speechSynthesis.speak(utter);
 }
 
 export function isVoiceInputSupported() {
