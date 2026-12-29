@@ -6,21 +6,21 @@ export function renderFamilyCheers(root, state, profile, { onBack }) {
   const fn = state.settings.familyNames;
 
   const cast = [
-    { name: fn.mom || 'Mom', img: 'assets/img/family_mom_cheer.png', line: (n) => `I am so proud of you, ${n}! Big hug!`, voice: 'mom' },
-    { name: fn.dad || 'Dad', img: 'assets/img/family_dad_cheer.png', line: (n) => `High five ${n}! You are a math genius!`, voice: 'dad' },
-    { name: fn.dog1 || 'Tsocha', img: 'assets/img/family_tsocha_jump.png', line: () => 'Woof woof! Good job!', voice: 'unicorn', animal: 'dog1' },
-    { name: 'Billi', img: 'assets/img/family_billi_party.png', line: () => 'Arf arf! Tail wag cheer!', voice: 'dino', animal: 'dog2' },
-    { name: 'Chaser', img: 'assets/img/family_chaser_jump.png', line: () => 'Bark bark! Yay!', voice: 'dino', animal: 'dog1' },
-    { name: 'Lusi', img: 'assets/img/family_lusi_party.png', line: () => 'Woof! Party time!', voice: 'unicorn', animal: 'dog3' },
-    { name: 'Grandma Helen', img: 'assets/img/family_helen_clap.png', line: (n) => `Bravo ${n}! So smart!`, voice: 'mom' },
-    { name: 'Grandma Rita', img: 'assets/img/family_rita_heart.png', line: (n) => `Sending big love to ${n}!`, voice: 'mom' },
-    { name: 'Grandpa Sasha', img: 'assets/img/family_sasha1_cheer.png', line: (n) => `Way to go, superstar ${n}!`, voice: 'dad' },
-    { name: 'Saba Sasha', img: 'assets/img/family_sasha2_clap.png', line: (n) => `Clap clap clap for ${n}!`, voice: 'dad' },
-    { name: 'Aunt Anat', img: 'assets/img/family_anat_cheer.png', line: (n) => `You rock, ${n}!`, voice: 'mom' },
-    { name: 'Aunt Masha', img: 'assets/img/family_masha_cheer.png', line: (n) => `Big cheers from New Jersey, ${n}!`, voice: 'mom' },
-    { name: 'Uncle Avi', img: 'assets/img/family_avi_cheer.png', line: (n) => `Boom! Awesome math, ${n}!`, voice: 'dad' },
-    { name: 'Lian', img: 'assets/img/family_lian_cheer.png', line: (n) => `Yay ${n}! Let us play!`, voice: 'unicorn' },
-    { name: 'Danik', img: 'assets/img/family_danik_cheer.png', line: (n) => `Go ${n}! You got this!`, voice: 'dino' },
+    { name: fn.mom || 'Mom', img: 'assets/img/family_mom_cheer.png', line: (n) => `I am so proud of you, ${n}! Big hug!`, voice: 'mom', clipId: 'fam_mom' },
+    { name: fn.dad || 'Dad', img: 'assets/img/family_dad_cheer.png', line: (n) => `High five ${n}! You are a math genius!`, voice: 'dad', clipId: 'fam_dad' },
+    { name: fn.dog1 || 'Tsocha', img: 'assets/img/family_tsocha_jump.png', line: () => 'Woof woof! Good job!', voice: 'unicorn', animal: 'dog1', clipId: 'greet_dog' },
+    { name: 'Billi', img: 'assets/img/family_billi_party.png', line: () => 'Arf arf! Tail wag cheer!', voice: 'dino', animal: 'dog2', clipId: 'greet_dog' },
+    { name: 'Chaser', img: 'assets/img/family_chaser_jump.png', line: () => 'Bark bark! Yay!', voice: 'dino', animal: 'dog1', clipId: 'greet_dog' },
+    { name: 'Lusi', img: 'assets/img/family_lusi_party.png', line: () => 'Woof! Party time!', voice: 'unicorn', animal: 'dog3', clipId: 'greet_dog' },
+    { name: 'Grandma Helen', img: 'assets/img/family_helen_clap.png', line: (n) => `Bravo ${n}! So smart!`, voice: 'mom', clipId: 'fam_helen' },
+    { name: 'Grandma Rita', img: 'assets/img/family_rita_heart.png', line: (n) => `Sending big love to ${n}!`, voice: 'mom', clipId: 'fam_rita' },
+    { name: 'Grandpa Sasha', img: 'assets/img/family_sasha1_cheer.png', line: (n) => `Way to go, superstar ${n}!`, voice: 'dad', clipId: 'fam_sasha1' },
+    { name: 'Saba Sasha', img: 'assets/img/family_sasha2_clap.png', line: (n) => `Clap clap clap for ${n}!`, voice: 'dad', clipId: 'fam_sasha2' },
+    { name: 'Aunt Anat', img: 'assets/img/family_anat_cheer.png', line: (n) => `You rock, ${n}!`, voice: 'mom', clipId: 'fam_anat' },
+    { name: 'Aunt Masha', img: 'assets/img/family_masha_cheer.png', line: (n) => `Big cheers from New Jersey, ${n}!`, voice: 'mom', clipId: 'fam_masha' },
+    { name: 'Uncle Avi', img: 'assets/img/family_avi_cheer.png', line: (n) => `Boom! Awesome math, ${n}!`, voice: 'dad', clipId: 'fam_avi' },
+    { name: 'Lian', img: 'assets/img/family_lian_cheer.png', line: (n) => `Yay ${n}! Let us play!`, voice: 'unicorn', clipId: 'fam_lian' },
+    { name: 'Danik', img: 'assets/img/family_danik_cheer.png', line: (n) => `Go ${n}! You got this!`, voice: 'dino', clipId: 'fam_danik' },
   ];
 
   root.innerHTML = `
@@ -69,7 +69,7 @@ export function renderFamilyCheers(root, state, profile, { onBack }) {
       } else {
         playSfx('correct', state.settings.soundEnabled, { themeId: theme.id });
       }
-      speak(msg, { enabled: state.settings.speechEnabled, character: c.voice });
+      speak(msg, { enabled: state.settings.speechEnabled, character: c.voice, clipId: c.clipId });
     });
   });
 }

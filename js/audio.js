@@ -150,7 +150,7 @@ async function loadAudioBuffer(clipName) {
   const ctx = getCtx();
   if (!ctx) return null;
 
-  const p = fetch(`assets/audio/${clipName}.mp3?v=44`)
+  const p = fetch(`assets/audio/${clipName}.mp3?v=51`)
     .then((res) => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.arrayBuffer();
@@ -350,12 +350,19 @@ function matchNeuralSequence(text, character = 'unicorn') {
   if (low === 'even') return ['word_even'];
   if (low === 'odd') return ['word_odd'];
 
-  // 9. Family Cheers
-  if (low.includes('proud of you') || low.includes('big hug')) return ['cheer_mom'];
-  if (low.includes('math genius') || low.includes('high five')) return ['cheer_dad'];
-  if (low.includes('grandma') || low.includes('bravo') || low.includes('big love')) return ['cheer_grandma'];
-  if (low.includes('grandpa') || low.includes('clap clap')) return ['cheer_grandpa'];
-  if (low.includes('new jersey') || low.includes('you rock') || low.includes('awesome math') || low.includes('yay from')) return ['cheer_family'];
+  // 9. Family Cheers (each family member has their own unique neural voice!)
+  if (low.includes('helen') || low.includes('bravo')) return ['fam_helen'];
+  if (low.includes('rita') || low.includes('big love')) return ['fam_rita'];
+  if (low.includes('saba') || low.includes('clap clap')) return ['fam_sasha2'];
+  if (low.includes('grandpa') || low.includes('sasha')) return ['fam_sasha1'];
+  if (low.includes('anat') || low.includes('you rock')) return ['fam_anat'];
+  if (low.includes('masha') || low.includes('new jersey')) return ['fam_masha'];
+  if (low.includes('avi') || low.includes('boom')) return ['fam_avi'];
+  if (low.includes('lian')) return ['fam_lian'];
+  if (low.includes('danik') || low.includes('you got this')) return ['fam_danik'];
+  if (low.includes('mom') || low.includes('proud of you') || low.includes('big hug')) return ['fam_mom'];
+  if (low.includes('dad') || low.includes('math genius') || low.includes('high five')) return ['fam_dad'];
+  if (low.includes('yay from')) return ['cheer_family'];
 
   // 10. Game Prompts & Hints
   if (low.includes('what is its name')) return ['q_shape_name'];
@@ -448,7 +455,7 @@ export function speak(text, { enabled = true, character = 'unicorn', clipId = nu
     lastCountSpeechAt = now;
   }
 
-  const seq = (clipId && CLIP_CACHE.get(clipId) === true) ? [clipId] : matchNeuralSequence(text, character);
+  const seq = clipId ? [clipId] : matchNeuralSequence(text, character);
   if (seq && seq.length) {
     const mySeq = ++voiceSeq;
     if (interrupt) stopActiveSources();
