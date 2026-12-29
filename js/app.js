@@ -16,6 +16,7 @@ import { renderTrophyCase, getTrophies } from './ui-trophies.js';
 import { renderBalanceScale } from './ui-scale.js';
 import { renderFeastGame } from './ui-feast.js';
 import { renderBubbleMeadow } from './ui-bubbles.js';
+import { renderStoryQuest } from './ui-quest.js';
 import { initTouchFx, setTouchFxTheme } from './world-fx.js';
 import { openParentGate } from './ui-parent.js';
 import {
@@ -414,11 +415,15 @@ function renderHome() {
         </div>
 
         <div class="toy-hero-row">
-          <button type="button" class="toy-card-btn toy-feast-btn" id="open-feast" aria-label="Hungry Feast">
-            <span class="toy-card-emoji">${theme.id === 'unicorn' ? '🧁' : '🍎'}</span>
+          <button type="button" class="toy-card-btn toy-quest-btn" id="open-quest" aria-label="Story Quest">
+            <span class="toy-card-emoji">🗺️</span>
           </button>
 
           <button type="button" class="giant-play-btn" id="giant-play" aria-label="Play Adventure!">▶️</button>
+
+          <button type="button" class="toy-card-btn toy-feast-btn" id="open-feast" aria-label="Hungry Feast">
+            <span class="toy-card-emoji">${theme.id === 'unicorn' ? '🧁' : '🍎'}</span>
+          </button>
 
           <button type="button" class="toy-card-btn toy-bubble-btn" id="open-bubbles" aria-label="Bubble Pop">
             <span class="toy-card-emoji">🫧</span>
@@ -469,6 +474,12 @@ function renderHome() {
         character: theme.id === 'unicorn' ? 'unicorn' : 'dino',
       }
     );
+  });
+
+  appEl.querySelector('#open-quest').addEventListener('click', () => {
+    playSfx('levelup', state.settings.soundEnabled, { themeId: theme.id });
+    view = 'quest';
+    render();
   });
 
   appEl.querySelector('#open-feast').addEventListener('click', () => {
@@ -1020,6 +1031,21 @@ function render() {
         render();
       },
       onSave: () => saveState(state),
+    });
+  } else if (view === 'quest') {
+    const profile = getActiveProfile(state);
+    const theme = THEMES[profile.theme] || THEMES.unicorn;
+    applyThemeVars(theme);
+    setTouchFxTheme(theme.id);
+    renderStoryQuest(appEl, state, profile, {
+      onBack: () => {
+        view = 'home';
+        render();
+      },
+      onSave: () => saveState(state),
+      onCelebrate: (qid) => {
+        triggerConfetti(qid === 'dino' ? ['🦖', '🥚', '⭐', '🌿', '🎉'] : ['🦄', '👑', '🌈', '💖', '⭐']);
+      },
     });
   } else if (view === 'feast') {
     const profile = getActiveProfile(state);
