@@ -221,6 +221,8 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
     });
   }
 
+  let sharkJumpUntil = 0;
+
   function triggerNpcInteraction(idx) {
     const q = QUEST_DATA[qid];
     const n = q.npcs[idx];
@@ -240,6 +242,7 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
       heroIdle: loadImg(q.heroIdle),
       heroHappy: loadImg(q.heroHappy),
       guest: loadImg(q.guestImg),
+      babyShark: loadImg('assets/img/mascot_babyshark.png'),
       npcs: q.npcs.map((n) => ({ idle: loadImg(n.img), happy: loadImg(n.happyImg) })),
       rescues: q.rescues.map((r) => ({ idle: loadImg(r.img), happy: loadImg(r.happyImg) })),
       party: [
@@ -500,6 +503,16 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
       return;
     }
 
+    // Tap Baby Shark swimming in the river (x = 1385)!
+    if (Math.hypot(wx - 1385, sy - (floorY + 62)) < 75) {
+      sharkJumpUntil = performance.now() + 1400;
+      spawnSparks(1385, floorY + 25, 22);
+      spawnEmotes(1385, floorY - 10, ['🦈', '🎵', '💦']);
+      playSfx('pop', state.settings.soundEnabled, { themeId: qid });
+      speak('', { enabled: state.settings.speechEnabled, clipId: 'fam_babyshark' });
+      return;
+    }
+
     for (const b of bushes) {
       if (Math.hypot(wx - b.x, sy - (floorY - 18)) < 54) {
         b.shake = 1;
@@ -742,6 +755,21 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
         ctx.lineTo(rx + 235 - ox, wy + 8);
         ctx.stroke();
       }
+      // Baby Shark swimming & splashing right in the river!
+      if (imgs.babyShark && imgs.babyShark.complete && imgs.babyShark.naturalWidth) {
+        const swimX = rx + 135 + Math.sin(now / 620) * 58;
+        const jumping = now < sharkJumpUntil;
+        const swimY = floorY + 64 + Math.sin(now / 260) * 8 - (jumping ? Math.abs(Math.sin(now / 140)) * 58 : 0);
+        const swimDir = Math.cos(now / 620) >= 0 ? 1 : -1;
+        const shH = 92;
+        const shW = shH * (imgs.babyShark.naturalWidth / imgs.babyShark.naturalHeight);
+        ctx.save();
+        ctx.translate(swimX, swimY);
+        ctx.scale(swimDir, 1);
+        ctx.rotate(Math.sin(now / 220) * 0.08);
+        ctx.drawImage(imgs.babyShark, -shW / 2, -shH / 2, shW, shH);
+        ctx.restore();
+      }
       ctx.restore();
     }
   }
@@ -907,6 +935,16 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
     }
 
     // Interactive critter bushes
+    // Tap Baby Shark swimming in the river (x = 1385)!
+    if (Math.hypot(wx - 1385, sy - (floorY + 62)) < 75) {
+      sharkJumpUntil = performance.now() + 1400;
+      spawnSparks(1385, floorY + 25, 22);
+      spawnEmotes(1385, floorY - 10, ['🦈', '🎵', '💦']);
+      playSfx('pop', state.settings.soundEnabled, { themeId: qid });
+      speak('', { enabled: state.settings.speechEnabled, clipId: 'fam_babyshark' });
+      return;
+    }
+
     for (const b of bushes) {
       const sx = b.x - camX;
       if (sx < -80 || sx > W + 80) continue;

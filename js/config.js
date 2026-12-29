@@ -1,4 +1,4 @@
-export const APP_VERSION = 'v61';
+export const APP_VERSION = 'v62';
 
 export const THEMES = {
   unicorn: {
@@ -209,6 +209,7 @@ export const STICKER_CATALOG = [
   { id: 'mascot_dragon', name: 'Baby Dragon', image: 'assets/img/mascot_dragon.png', cost: 6, world: 'both', category: 'friends' },
   { id: 'mascot_trice', name: 'Trixie', image: 'assets/img/trice_mascot.png', cost: 6, world: 'both', category: 'friends' },
   { id: 'mascot_pikachu', name: 'Pikachu', image: 'assets/img/mascot_pikachu.png', cost: 2, world: 'both', category: 'friends' },
+  { id: 'mascot_babyshark', name: 'Baby Shark', image: 'assets/img/mascot_babyshark.png', cost: 2, world: 'both', category: 'friends' },
   // Decorations
   { id: 'deco_rainbow', name: 'Rainbow', emoji: '🌈', cost: 2, world: 'unicorn', category: 'magic' },
   { id: 'deco_castle', name: 'Mini Castle', emoji: '🏰', cost: 6, world: 'unicorn', category: 'magic' },

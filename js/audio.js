@@ -150,7 +150,7 @@ async function loadAudioBuffer(clipName) {
   const ctx = getCtx();
   if (!ctx) return null;
 
-  const p = fetch(`assets/audio/${clipName}.mp3?v=60`)
+  const p = fetch(`assets/audio/${clipName}.mp3?v=62`)
     .then((res) => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.arrayBuffer();
@@ -351,6 +351,7 @@ function matchNeuralSequence(text, character = 'unicorn') {
   if (low === 'odd') return ['word_odd'];
 
   // 9. Family Cheers (each family member has their own unique neural voice!)
+  if (low.includes('shark')) return ['fam_babyshark'];
   if (low.includes('pika')) return ['fam_pikachu'];
   if (low.includes('helen') || low.includes('bravo')) return ['fam_helen'];
   if (low.includes('rita') || low.includes('big love')) return ['fam_rita'];

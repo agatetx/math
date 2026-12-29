@@ -22,6 +22,7 @@ export function renderFamilyCheers(root, state, profile, { onBack }) {
     { name: 'Lian', img: 'assets/img/family_lian_cheer.png', line: (n) => `Yay ${n}! Let us play!`, voice: 'unicorn', clipId: 'fam_lian' },
     { name: 'Danik', img: 'assets/img/family_danik_cheer.png', line: (n) => `Go ${n}! You got this!`, voice: 'dino', clipId: 'fam_danik' },
     { name: 'Pikachu', img: 'assets/img/mascot_pikachu.png', line: () => 'Pika! Pika! Chuuu!', voice: 'unicorn', clipId: 'fam_pikachu' },
+    { name: 'Baby Shark', img: 'assets/img/mascot_babyshark.png', line: () => 'Baby Shark, doo doo doo!', voice: 'unicorn', clipId: 'fam_babyshark' },
   ];
 
   root.innerHTML = `
