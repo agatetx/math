@@ -30,7 +30,7 @@ const QUEST_DATA = {
       { img: 'assets/img/cutout_family_mom.png', happyImg: 'assets/img/cutout_family_mom_cheer.png', clip: 'fam_mom', animal: 'dog3', item: '🔑', h: 155 },
     ],
     npcs: [
-      { x: 430, img: 'assets/img/cutout_family_mom.png', happyImg: 'assets/img/cutout_family_mom_cheer.png', clip: 'story_uni_intro_2', animal: 'dog1', h: 155 },
+      { x: 430, img: 'assets/img/mascot_pikachu.png', happyImg: 'assets/img/mascot_pikachu.png', clip: 'fam_pikachu', animal: 'unicorn', h: 112 },
       { x: 1030, img: 'assets/img/cutout_family_mom.png', happyImg: 'assets/img/cutout_family_mom_cheer.png', clip: 'story_uni_ch1_talk', animal: 'dog1', h: 155 },
       { x: 1930, img: 'assets/img/cutout_family_dad.png', happyImg: 'assets/img/cutout_family_dad_cheer.png', clip: 'story_uni_ch2_talk', animal: 'dog2', h: 162 },
       { x: 2830, img: 'assets/img/cutout_family_helen.png', happyImg: 'assets/img/cutout_family_helen_clap.png', clip: 'story_uni_ch3_talk', animal: 'dog3', h: 150 },
@@ -67,7 +67,7 @@ const QUEST_DATA = {
       { img: 'assets/img/cutout_family_dad.png', happyImg: 'assets/img/cutout_family_dad_cheer.png', clip: 'fam_dad', animal: 'dog2', item: '🔑', h: 162 },
     ],
     npcs: [
-      { x: 430, img: 'assets/img/cutout_family_dad.png', happyImg: 'assets/img/cutout_family_dad_cheer.png', clip: 'story_dino_intro_2', animal: 'dog1', h: 162 },
+      { x: 430, img: 'assets/img/mascot_pikachu.png', happyImg: 'assets/img/mascot_pikachu.png', clip: 'fam_pikachu', animal: 'dino', h: 112 },
       { x: 1030, img: 'assets/img/cutout_family_dad.png', happyImg: 'assets/img/cutout_family_dad_cheer.png', clip: 'story_dino_ch1_talk', animal: 'dog1', h: 162 },
       { x: 1930, img: 'assets/img/cutout_family_mom.png', happyImg: 'assets/img/cutout_family_mom_cheer.png', clip: 'story_dino_ch2_talk', animal: 'dino_rumble', h: 155 },
       { x: 2830, img: 'assets/img/cutout_family_sasha1.png', happyImg: 'assets/img/cutout_family_sasha1_cheer.png', clip: 'story_dino_ch3_talk', animal: 'dog2', h: 158 },
@@ -242,6 +242,7 @@ export function renderStoryQuest(root, state, profile, { onBack, onSave, onCeleb
         { img: loadImg('assets/img/cutout_family_billi_party.png'), h: 90 },
         { img: loadImg('assets/img/cutout_family_chaser_jump.png'), h: 94 },
         { img: loadImg('assets/img/cutout_family_lusi_party.png'), h: 90 },
+        { img: loadImg('assets/img/mascot_pikachu.png'), h: 106 },
       ],
     };
 

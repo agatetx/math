@@ -1,4 +1,4 @@
-const CACHE_NAME = 'magic-math-friends-v59';
+const CACHE_NAME = 'magic-math-friends-v60';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -75,6 +75,7 @@ const CORE_ASSETS = [
   './assets/img/family_danik_cheer.png',
   './assets/img/mascot_fairy.png',
   './assets/img/mascot_dragon.png',
+  './assets/img/mascot_pikachu.png',
   './assets/audio/sfx_dog_1.mp3',
   './assets/audio/sfx_dog_2.mp3',
   './assets/audio/sfx_dog_3.mp3',
