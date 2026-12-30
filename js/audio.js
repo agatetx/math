@@ -150,7 +150,7 @@ async function loadAudioBuffer(clipName) {
   const ctx = getCtx();
   if (!ctx) return null;
 
-  const p = fetch(`assets/audio/${clipName}.mp3?v=84`)
+  const p = fetch(`assets/audio/${clipName}.mp3?v=85`)
     .then((res) => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.arrayBuffer();

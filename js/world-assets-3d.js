@@ -14,6 +14,11 @@ const gltfLoader = new GLTFLoader();
 
 const TEX_CACHE = new Map();
 const MODEL_PROMISES = new Map();
+let liteAssetsMode = false;
+
+export function setAssetQualityMode(isLite) {
+  liteAssetsMode = !!isLite;
+}
 
 function loadPBRTex(url, isColor, rx = 1, ry = 1) {
   const key = `${url}|${rx}|${ry}`;
@@ -23,7 +28,7 @@ function loadPBRTex(url, isColor, rx = 1, ry = 1) {
   t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(rx, ry);
   if (isColor) t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = liteAssetsMode ? 1 : 4;
   TEX_CACHE.set(key, t);
   return t;
 }
@@ -32,8 +37,18 @@ export function makePBRMaterial(slot, {
   rx = 1, ry = 1, tint = 0xffffff, roughness = 0.82, metalness = 0.05,
   normalScale = 1.15, side = THREE.FrontSide, transparent = false, opacity = 1.0,
 } = {}) {
-  const map = loadPBRTex(`assets/tex/pbr_${slot}_diff.jpg?v=84`, true, rx, ry);
-  const normalMap = loadPBRTex(`assets/tex/pbr_${slot}_norm.jpg?v=84`, false, rx, ry);
+  const map = loadPBRTex(`assets/tex/pbr_${slot}_diff.jpg?v=85`, true, rx, ry);
+  // In Lightweight Mode use fast diffuse-only Lambert shading (3x-5x faster on mobile/tablet GPUs!)
+  if (liteAssetsMode) {
+    return new THREE.MeshLambertMaterial({
+      map,
+      color: tint,
+      side,
+      transparent,
+      opacity,
+    });
+  }
+  const normalMap = loadPBRTex(`assets/tex/pbr_${slot}_norm.jpg?v=85`, false, rx, ry);
   return new THREE.MeshStandardMaterial({
     map,
     normalMap,
@@ -553,9 +568,12 @@ export function buildOrganicTree3D({
   const cMid = new THREE.Color(snowy ? 0xe0f2fe : leafTint);
   const cSun = cMid.clone().lerp(new THREE.Color(snowy ? 0xffffff : 0xfef08a), 0.28);
   const cDeep = cMid.clone().multiplyScalar(0.62);
-  const leafCardSun = new THREE.MeshStandardMaterial({ map: getLeafClusterTexture(), color: cSun, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.72 });
-  const leafCardMid = new THREE.MeshStandardMaterial({ map: getLeafClusterTexture(), color: cMid, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.78 });
-  const leafCardDeep = new THREE.MeshStandardMaterial({ map: getLeafClusterTexture(), color: cDeep, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.86 });
+  const leafMatOpts = (col, rough) => (liteAssetsMode
+    ? new THREE.MeshLambertMaterial({ map: getLeafClusterTexture(), color: col, alphaTest: 0.4, side: THREE.DoubleSide })
+    : new THREE.MeshStandardMaterial({ map: getLeafClusterTexture(), color: col, alphaTest: 0.4, side: THREE.DoubleSide, roughness: rough }));
+  const leafCardSun = leafMatOpts(cSun, 0.72);
+  const leafCardMid = leafMatOpts(cMid, 0.78);
+  const leafCardDeep = leafMatOpts(cDeep, 0.86);
 
   // Soft radial ground AO shadow anchoring trunk solidly into the grassy slope!
   const aoShadow = new THREE.Mesh(
@@ -588,23 +606,25 @@ export function buildOrganicTree3D({
   grp.add(new THREE.Mesh(tGeo, barkMat));
 
   // 4 forked sculpted branches with airy crossed alpha-cutout foliage cards!
-  const branchTips = [
-    [1.45, 0.85, 0.75],
-    [-1.4, 0.9, -0.65],
-    [0.35, 1.15, -1.35],
-    [-0.45, 1.05, 1.25],
-    [0.0, 1.55, 0.0],
-  ];
+  const branchTips = liteAssetsMode
+    ? [[1.35, 0.85, 0.65], [-1.3, 0.9, -0.6], [0.0, 1.5, 0.0]]
+    : [
+        [1.45, 0.85, 0.75],
+        [-1.4, 0.9, -0.65],
+        [0.35, 1.15, -1.35],
+        [-0.45, 1.05, 1.25],
+        [0.0, 1.55, 0.0],
+      ];
+  const cardsPerBranch = liteAssetsMode ? 2 : 4;
   branchTips.forEach(([bx, by, bz], bi) => {
     const start = new THREE.Vector3(leanX * 0.7, trunkH * 0.72, leanZ * 0.7);
     const end = new THREE.Vector3(leanX + bx, trunkH + by * 0.75, leanZ + bz);
-    if (bi < 4) {
+    if (!liteAssetsMode && bi < 4) {
       const bCurve = new THREE.CatmullRomCurve3([start, start.clone().lerp(end, 0.5).add(new THREE.Vector3(0, 0.3, 0)), end]);
       grp.add(new THREE.Mesh(new THREE.TubeGeometry(bCurve, 5, 0.14, 6, false), barkMat));
     }
-    // 4 crossed/tilted painted leaf-cluster cards per bough (3-tone sunlit crown tips + deep underside!)
-    for (let ci = 0; ci < 4; ci++) {
-      const mat = bi === 4 || ci === 0 ? leafCardSun : ci < 2 ? leafCardMid : leafCardDeep;
+    for (let ci = 0; ci < cardsPerBranch; ci++) {
+      const mat = bi === branchTips.length - 1 || ci === 0 ? leafCardSun : ci < 2 ? leafCardMid : leafCardDeep;
       const card = new THREE.Mesh(cardPlaneGeo, mat);
       card.position.set(
         end.x + Math.cos(ci * 1.6 + seed) * 0.45,
@@ -616,7 +636,7 @@ export function buildOrganicTree3D({
         (ci * Math.PI) / 4 + seed + bi,
         (ci % 3 - 1) * 0.22
       );
-      const sc = 0.9 + ((bi + ci) % 3) * 0.18;
+      const sc = (liteAssetsMode ? 1.12 : 0.9) + ((bi + ci) % 3) * 0.18;
       card.scale.setScalar(sc);
       grp.add(card);
     }
@@ -697,48 +717,64 @@ export function buildCrystalCluster3D(colorHex = 0x2dd4bf, scale = 1.0) {
 
 // === POST-MOUNTED REAL PHOTOGRAMMETRY STREET LAMP WITH SOLID IRON POST, LIT GLASS + GROUND LIGHT POOL ===
 export function placeGlowingRoadLamp(parent, isUnicorn, x, y, z, yaw, glowHex, glowList) {
-  const lampModel = isUnicorn ? 'street_lamp1' : 'street_lamp2';
+  const grp = new THREE.Group();
+  grp.position.set(x, y, z);
   const bulbY = isUnicorn ? 3.55 : 3.24;
-  placeRealModel(parent, lampModel, { height: 4.3, x, y: y - 0.14, z, rotY: yaw });
-  // Solid wrought-iron vertical post + carved stone base plinth so bracket lamps NEVER float!
-  if (!isUnicorn) {
-    const ironMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.72, roughness: 0.35 });
-    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 0.45, 10), makePBRMaterial('brick', { rx: 1, ry: 1, tint: 0xd6d3d1 }));
-    plinth.position.set(x, y + 0.08, z);
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 2.75, 8), ironMat);
-    pole.position.set(x, y + 1.5, z);
-    parent.add(plinth, pole);
+  if (liteAssetsMode) {
+    // Ultra-fast lightweight standing fairy street lamp (zero heavy GLTF meshes!)
+    const ironMat = new THREE.MeshLambertMaterial({ color: isUnicorn ? 0x475569 : 0x1e293b });
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 0.45, 7), makePBRMaterial('brick', { rx: 1, ry: 1, tint: 0xd6d3d1 }));
+    plinth.position.y = 0.08;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, bulbY - 0.35, 6), ironMat);
+    pole.position.y = (bulbY - 0.35) * 0.5 + 0.2;
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.45, 6), ironMat);
+    cap.position.y = bulbY + 0.55;
+    grp.add(plinth, pole, cap);
+  } else {
+    const lampModel = isUnicorn ? 'street_lamp1' : 'street_lamp2';
+    placeRealModel(grp, lampModel, { height: 4.3, x: 0, y: -0.14, z: 0, rotY: yaw });
+    if (!isUnicorn) {
+      const ironMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.72, roughness: 0.35 });
+      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 0.45, 10), makePBRMaterial('brick', { rx: 1, ry: 1, tint: 0xd6d3d1 }));
+      plinth.position.y = 0.08;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 2.75, 8), ironMat);
+      pole.position.y = 1.5;
+      grp.add(plinth, pole);
+    }
   }
   // Internally lit glowing lantern glass core + warm additive halo!
   const glassCore = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.36, 0.25, 0.72, 8),
+    new THREE.CylinderGeometry(0.36, 0.25, 0.72, 6),
     new THREE.MeshBasicMaterial({ color: 0xfffbeb, transparent: true, opacity: 0.94 })
   );
-  glassCore.position.set(x, y + bulbY, z);
-  parent.add(glassCore);
+  glassCore.position.y = bulbY;
+  grp.add(glassCore);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({
     map: getSoftGlowTexture(),
     color: glowHex,
     transparent: true,
-    opacity: 0.9,
+    opacity: 0.88,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   }));
-  halo.scale.set(2.9, 2.9, 1);
-  halo.position.set(x, y + bulbY + 0.05, z);
-  parent.add(halo);
-  // Warm fairy light pool decal on the curb/verge directly below each lamp!
-  const pool = new THREE.Mesh(
-    new THREE.CircleGeometry(2.4, 16),
-    new THREE.MeshBasicMaterial({
-      map: getSoftGlowTexture(), color: glowHex, transparent: true, opacity: 0.26,
-      blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3,
-    })
-  );
-  pool.rotation.x = -Math.PI / 2;
-  pool.position.set(x, y + 0.12, z);
-  parent.add(pool);
+  halo.scale.set(2.8, 2.8, 1);
+  halo.position.y = bulbY + 0.05;
+  grp.add(halo);
+  if (!liteAssetsMode) {
+    const pool = new THREE.Mesh(
+      new THREE.CircleGeometry(2.4, 14),
+      new THREE.MeshBasicMaterial({
+        map: getSoftGlowTexture(), color: glowHex, transparent: true, opacity: 0.26,
+        blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3,
+      })
+    );
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.y = 0.12;
+    grp.add(pool);
+  }
+  parent.add(grp);
   if (glowList) glowList.push({ sprite: halo, phase: x * 0.3 + z * 0.2 });
+  return grp;
 }
 
 // === REALISTIC STONE-AND-TIMBER ARCHED BRIDGE OVER CARVED RIVER GORGE WITH VISIBLE ANIMATED WATER ===
@@ -950,124 +986,146 @@ export function buildRealZonePortal3D(isMajor) {
     const cap = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.55, 1.4), trimMat); cap.position.set(px, 5.9, 0);
     grp.add(base, col, cap);
   });
-  const arch = new THREE.Mesh(new THREE.TorusGeometry(span, isMajor ? 0.5 : 0.36, 12, 28, Math.PI), stoneMat);
+  const arch = new THREE.Mesh(new THREE.TorusGeometry(span, isMajor ? 0.5 : 0.36, 10, 20, Math.PI), stoneMat);
   arch.position.y = 5.9;
   grp.add(arch);
-  placeRealModel(grp, 'chandelier', { height: 1.7, x: 0, y: 7.4, z: 0 });
+  if (!liteAssetsMode) {
+    placeRealModel(grp, 'chandelier', { height: 1.7, x: 0, y: 7.4, z: 0 });
+  }
   return grp;
 }
 
 // === REALISTIC ROADSIDE ECOSYSTEM USING ALL 38 PHOTOGRAMMETRY GLTF MODELS + AIRY LEAF-CARD TREES ===
 export function populateRichRoadsideProp(parent, style, x, y, z, idx) {
   const rotY = (idx * 1.9) % (Math.PI * 2);
+  const holder = new THREE.Group();
+  holder.position.set(x, y, z);
+  parent.add(holder);
+
+  // In Lightweight Mode use fast sculpted trees, mushrooms, lollipops & crystals (zero heavy GLTF bloat!)
+  if (liteAssetsMode) {
+    if (style === 'lollipops') {
+      const m = idx % 2 === 0 ? buildSculptedLollipop3D(1.1) : buildOrganicTree3D({ leafTint: 0xf9a8d4, trunkH: 3.9, seed: idx });
+      m.rotation.y = rotY; holder.add(m);
+    } else if (style === 'snow_icicles') {
+      const m = idx % 2 === 0 ? buildOrganicTree3D({ leafTint: 0xe0f2fe, trunkH: 4.0, seed: idx, snowy: true }) : buildCrystalCluster3D(0x7dd3fc, 1.0);
+      m.rotation.y = rotY; holder.add(m);
+    } else if (style === 'crystal_spires' || style === 'lightning_pillars' || style === 'coral_bubbles') {
+      const col = style === 'lightning_pillars' ? 0xfacc15 : style === 'coral_bubbles' ? 0xf43f5e : 0x2dd4bf;
+      const m = idx % 2 === 0 ? buildCrystalCluster3D(col, 1.05) : buildSculptedMushroom3D(style === 'coral_bubbles' ? '#f43f5e' : '#8b5cf6', 1.05);
+      m.rotation.y = rotY; holder.add(m);
+    } else if (style === 'moon_lanterns') {
+      const m = idx % 2 === 0 ? buildOrganicTree3D({ leafTint: 0x818cf8, trunkH: 4.2, seed: idx }) : buildSculptedMushroom3D('#8b5cf6', 1.1);
+      m.rotation.y = rotY; holder.add(m);
+    } else {
+      const leafCol = style === 'dawn_arches' ? (idx % 2 === 0 ? 0xfda4af : 0x86efac) : style === 'canyon_beacons' ? 0x4ade80 : 0x22c55e;
+      const m = idx % 3 === 0 ? buildSculptedMushroom3D('#f43f5e', 1.05) : buildOrganicTree3D({ leafTint: leafCol, trunkH: 4.1, seed: idx });
+      m.rotation.y = rotY; holder.add(m);
+    }
+    return holder;
+  }
+
+  // Full quality: place all rich photogrammetry & sculpted props inside holder (local origin 0,0,0) for distance culling!
+  const px = 0, py = 0, pz = 0;
   if (style === 'lollipops') {
     if (idx % 4 === 0) {
       const lol = buildSculptedLollipop3D(1.0 + (idx % 2) * 0.25);
-      lol.position.set(x, y, z); lol.rotation.y = rotY; parent.add(lol);
+      lol.rotation.y = rotY; holder.add(lol);
     } else if (idx % 4 === 1) {
       const mush = buildSculptedMushroom3D(idx % 2 === 0 ? '#ec4899' : '#38bdf8', 1.15);
-      mush.position.set(x, y, z); mush.rotation.y = rotY; parent.add(mush);
+      mush.rotation.y = rotY; holder.add(mush);
     } else if (idx % 4 === 2) {
-      placeRealModel(parent, idx % 2 === 0 ? 'cake' : 'planter', { height: 1.9, x, y, z, rotY });
+      placeRealModel(holder, idx % 2 === 0 ? 'cake' : 'planter', { height: 1.9, x: px, y: py, z: pz, rotY });
     } else {
-      const tr = buildOrganicTree3D({ leafTint: 0xf9a8d4, trunkH: 4.0, seed: idx });
-      tr.position.set(x, y, z); parent.add(tr);
+      holder.add(buildOrganicTree3D({ leafTint: 0xf9a8d4, trunkH: 4.0, seed: idx }));
     }
   } else if (style === 'sunflowers') {
     if (idx % 4 === 0) {
-      const tr = buildOrganicTree3D({ leafTint: 0x86efac, trunkH: 4.2, seed: idx });
-      tr.position.set(x, y, z); parent.add(tr);
+      holder.add(buildOrganicTree3D({ leafTint: 0x86efac, trunkH: 4.2, seed: idx }));
     } else if (idx % 4 === 1) {
-      placeRealModel(parent, idx % 2 === 0 ? 'flower_gaz' : 'flower_gold', { height: 2.3, x, y, z, rotY });
+      placeRealModel(holder, idx % 2 === 0 ? 'flower_gaz' : 'flower_gold', { height: 2.3, x: px, y: py, z: pz, rotY });
     } else if (idx % 4 === 2) {
-      placeRealModel(parent, idx % 2 === 0 ? 'planter' : 'carrot_cake', { height: 1.7, x, y, z, rotY });
+      placeRealModel(holder, idx % 2 === 0 ? 'planter' : 'carrot_cake', { height: 1.7, x: px, y: py, z: pz, rotY });
     } else {
-      placeRealModel(parent, idx % 2 === 0 ? 'barrel' : 'stump', { height: 1.8, x, y, z, rotY });
+      placeRealModel(holder, idx % 2 === 0 ? 'barrel' : 'stump', { height: 1.8, x: px, y: py, z: pz, rotY });
     }
   } else if (style === 'moon_lanterns') {
     if (idx % 4 === 0) {
-      const tr = buildOrganicTree3D({ leafTint: 0x818cf8, trunkH: 4.4, seed: idx });
-      tr.position.set(x, y, z); parent.add(tr);
+      holder.add(buildOrganicTree3D({ leafTint: 0x818cf8, trunkH: 4.4, seed: idx }));
     } else if (idx % 4 === 1) {
-      placeRealModel(parent, idx % 2 === 0 ? 'moon_rock1' : 'moon_rock2', { height: 2.1, x, y, z, rotY });
+      placeRealModel(holder, idx % 2 === 0 ? 'moon_rock1' : 'moon_rock2', { height: 2.1, x: px, y: py, z: pz, rotY });
     } else if (idx % 4 === 2) {
-      placeRealModel(parent, 'lantern_metal', { height: 2.4, x, y, z, rotY });
+      placeRealModel(holder, 'lantern_metal', { height: 2.4, x: px, y: py, z: pz, rotY });
     } else {
-      const mush = buildSculptedMushroom3D('#8b5cf6', 1.1);
-      mush.position.set(x, y, z); parent.add(mush);
+      holder.add(buildSculptedMushroom3D('#8b5cf6', 1.1));
     }
   } else if (style === 'crystal_spires' || style === 'lightning_pillars') {
     const col = style === 'lightning_pillars' ? 0xfacc15 : (idx % 2 === 0 ? 0x2dd4bf : 0xc084fc);
     if (idx % 3 === 0) {
       const cr = buildCrystalCluster3D(col, 1.05 + (idx % 3) * 0.2);
-      cr.position.set(x, y, z); cr.rotation.y = rotY; parent.add(cr);
+      cr.rotation.y = rotY; holder.add(cr);
     } else if (idx % 3 === 1) {
-      placeRealModel(parent, idx % 2 === 0 ? 'brass_vase' : 'lantern_brass', { height: 2.1, x, y, z, rotY });
+      placeRealModel(holder, idx % 2 === 0 ? 'brass_vase' : 'lantern_brass', { height: 2.1, x: px, y: py, z: pz, rotY });
     } else {
-      placeRealModel(parent, idx % 2 === 0 ? 'rocks_moss1' : 'moon_rock1', { height: 2.2, x, y, z, rotY });
+      placeRealModel(holder, idx % 2 === 0 ? 'rocks_moss1' : 'moon_rock1', { height: 2.2, x: px, y: py, z: pz, rotY });
     }
   } else if (style === 'snow_icicles') {
     if (idx % 3 === 0) {
-      const tr = buildOrganicTree3D({ leafTint: 0xe0f2fe, trunkH: 4.2, seed: idx, snowy: true });
-      tr.position.set(x, y, z); parent.add(tr);
+      holder.add(buildOrganicTree3D({ leafTint: 0xe0f2fe, trunkH: 4.2, seed: idx, snowy: true }));
     } else if (idx % 3 === 1) {
       const cr = buildCrystalCluster3D(0x7dd3fc, 1.05);
-      cr.position.set(x, y, z); cr.rotation.y = rotY; parent.add(cr);
+      cr.rotation.y = rotY; holder.add(cr);
     } else {
-      placeRealModel(parent, idx % 2 === 0 ? 'iceplant' : 'rocks_moss2', { height: 1.9, x, y, z, rotY, tint: 0xe0f2fe });
+      placeRealModel(holder, idx % 2 === 0 ? 'iceplant' : 'rocks_moss2', { height: 1.9, x: px, y: py, z: pz, rotY, tint: 0xe0f2fe });
     }
   } else if (style === 'coral_bubbles') {
     if (idx % 4 === 0) {
-      placeRealModel(parent, idx % 2 === 0 ? 'shell' : 'shark_statue', { height: 2.4, x, y, z, rotY });
+      placeRealModel(holder, idx % 2 === 0 ? 'shell' : 'shark_statue', { height: 2.4, x: px, y: py, z: pz, rotY });
     } else if (idx % 4 === 1) {
-      placeRealModel(parent, idx % 2 === 0 ? 'whale_statue' : 'botany_cal', { height: 2.6, x, y, z, rotY });
+      placeRealModel(holder, idx % 2 === 0 ? 'whale_statue' : 'botany_cal', { height: 2.6, x: px, y: py, z: pz, rotY });
     } else if (idx % 4 === 2) {
       const cr = buildCrystalCluster3D(idx % 2 === 0 ? 0xf43f5e : 0xf472b6, 1.1);
-      cr.position.set(x, y, z); cr.rotation.y = rotY; parent.add(cr);
+      cr.rotation.y = rotY; holder.add(cr);
     } else {
-      placeRealModel(parent, idx % 2 === 0 ? 'barrel' : 'crate', { height: 1.7, x, y, z, rotY });
+      placeRealModel(holder, idx % 2 === 0 ? 'barrel' : 'crate', { height: 1.7, x: px, y: py, z: pz, rotY });
     }
   } else if (style === 'canyon_beacons') {
     if (idx % 4 === 0) {
-      placeRealModel(parent, 'rocks_moss2', { height: 2.9, x, y, z, rotY, tint: 0xea580c });
+      placeRealModel(holder, 'rocks_moss2', { height: 2.9, x: px, y: py, z: pz, rotY, tint: 0xea580c });
     } else if (idx % 4 === 1) {
-      placeRealModel(parent, idx % 2 === 0 ? 'crate' : 'barrel', { height: 1.7, x, y, z, rotY });
+      placeRealModel(holder, idx % 2 === 0 ? 'crate' : 'barrel', { height: 1.7, x: px, y: py, z: pz, rotY });
     } else if (idx % 4 === 2) {
-      placeRealModel(parent, 'shrub2', { height: 2.1, x, y, z, rotY });
+      placeRealModel(holder, 'shrub2', { height: 2.1, x: px, y: py, z: pz, rotY });
     } else {
-      const tr = buildOrganicTree3D({ leafTint: 0x4ade80, trunkH: 4.0, seed: idx });
-      tr.position.set(x, y, z); parent.add(tr);
+      holder.add(buildOrganicTree3D({ leafTint: 0x4ade80, trunkH: 4.0, seed: idx }));
     }
   } else if (style === 'dawn_arches') {
     if (idx % 4 === 0) {
-      const tr = buildOrganicTree3D({ leafTint: idx % 2 === 0 ? 0xfda4af : 0x86efac, trunkH: 4.3, seed: idx });
-      tr.position.set(x, y, z); parent.add(tr);
+      holder.add(buildOrganicTree3D({ leafTint: idx % 2 === 0 ? 0xfda4af : 0x86efac, trunkH: 4.3, seed: idx }));
     } else if (idx % 4 === 1) {
-      const mush = buildSculptedMushroom3D('#f43f5e', 1.05);
-      mush.position.set(x, y, z); parent.add(mush);
+      holder.add(buildSculptedMushroom3D('#f43f5e', 1.05));
     } else if (idx % 4 === 2) {
-      placeRealModel(parent, idx % 2 === 0 ? 'horse_statue' : 'vase_ceramic', { height: 2.4, x, y, z, rotY });
+      placeRealModel(holder, idx % 2 === 0 ? 'horse_statue' : 'vase_ceramic', { height: 2.4, x: px, y: py, z: pz, rotY });
     } else {
-      placeRealModel(parent, idx % 2 === 0 ? 'flower_gold' : 'planter', { height: 1.9, x, y, z, rotY });
+      placeRealModel(holder, idx % 2 === 0 ? 'flower_gold' : 'planter', { height: 1.9, x: px, y: py, z: pz, rotY });
     }
   } else {
-    // jungle_ferns
     if (idx % 4 === 0) {
-      const tr = buildOrganicTree3D({ leafTint: 0x22c55e, trunkH: 4.8, seed: idx });
-      tr.position.set(x, y, z); parent.add(tr);
+      holder.add(buildOrganicTree3D({ leafTint: 0x22c55e, trunkH: 4.8, seed: idx }));
     } else if (idx % 4 === 1) {
-      placeRealModel(parent, idx % 2 === 0 ? 'botany_cal' : 'shrub2', { height: 2.7, x, y, z, rotY });
+      placeRealModel(holder, idx % 2 === 0 ? 'botany_cal' : 'shrub2', { height: 2.7, x: px, y: py, z: pz, rotY });
     } else if (idx % 4 === 2) {
-      placeRealModel(parent, idx % 2 === 0 ? 'rocks_moss1' : 'stump', { height: 2.1, x, y, z, rotY });
+      placeRealModel(holder, idx % 2 === 0 ? 'rocks_moss1' : 'stump', { height: 2.1, x: px, y: py, z: pz, rotY });
     } else {
-      placeRealModel(parent, idx % 2 === 0 ? 'bananas' : 'ceramic_pot', { height: 1.6, x, y, z, rotY });
+      placeRealModel(holder, idx % 2 === 0 ? 'bananas' : 'ceramic_pot', { height: 1.6, x: px, y: py, z: pz, rotY });
     }
   }
+  return holder;
 }
 
 const FOREGROUND_MODELS = ['fern', 'flower_cel', 'flower_gaz', 'flower_gold', 'flower_emp', 'grass_clump', 'moss_patch', 'botany_cal', 'shrub2', 'iceplant'];
 export function populateRealForegroundFoliage(parent, x, y, z, idx) {
   const mName = FOREGROUND_MODELS[idx % FOREGROUND_MODELS.length];
   const h = mName === 'grass_clump' ? 1.05 : mName === 'moss_patch' ? 0.52 : mName === 'shrub2' ? 1.65 : mName === 'fern' || mName === 'botany_cal' ? 1.45 : 1.0;
-  placeRealModel(parent, mName, { height: h, x, y: y - 0.04, z, rotY: (idx * 2.3) % 6.28 });
+  return placeRealModel(parent, mName, { height: h, x, y: y - 0.04, z, rotY: (idx * 2.3) % 6.28 });
 }

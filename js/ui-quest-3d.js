@@ -7,7 +7,7 @@ import * as THREE from './lib/three.module.min.js';
 import { THEMES } from './config.js';
 import { playSfx, speak, stopSpeaking, playAnimalSound } from './audio.js';
 import {
-  makePBRMaterial, buildSkyEnvironmentMap, getAnimatedWaterNormalTex,
+  setAssetQualityMode, makePBRMaterial, buildSkyEnvironmentMap, getAnimatedWaterNormalTex,
   getSunbeamTexture, getBiomeParticleTexture, buildHorizonMistCylinder,
   buildChunkyBoulder3D, getStarSparkleTexture,
   getSoftGlowTexture, getSoftShadowTexture, buildSculptedStarCoin3D,
@@ -307,6 +307,7 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
         <div class="quest-minimap-pill" id="q3-minimap"></div>
       </div>
       <div class="topbar-group">
+        <button class="pill-btn toy-pill" id="q3-perf-toggle" aria-label="Lightweight Graphics Mode" title="Lightweight Mode (Auto-Adapts FPS)">✨</button>
         <button class="pill-btn toy-pill" id="q3-open-picker" aria-label="10 Fairytale Quests">📖</button>
         <button class="pill-btn toy-pill" id="q3-hear" aria-label="Hear Again">🔊</button>
       </div>
@@ -341,6 +342,7 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
   const chapterBanner = root.querySelector('#q3-chapter-banner');
   const pickerEl = root.querySelector('#q3-picker');
   const pickerGrid = root.querySelector('#q3-picker-grid');
+  const perfToggleBtn = root.querySelector('#q3-perf-toggle');
   let speakerTimer = null;
   let chapterTimer = null;
 
@@ -393,21 +395,231 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     });
   }
 
-  // === THREE.JS RENDERER (Cinema ACES Filmic Tone Mapping + PBR Realism!) ===
-  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  // === ADAPTIVE GRAPHICS & LIGHTWEIGHT MODE ENGINE (Auto-Detects 4GB Tablets & Adapts to Live FPS!) ===
+  const isTouchMobile = /Android|iPad|iPhone|Silk|KF[A-Z]{2}|Tablet|Mobile/i.test(navigator.userAgent || '')
+    || (navigator.maxTouchPoints > 1 && window.innerWidth <= 1366);
+  const startPreferLite = !!state.settings.lightweightMode || isTouchMobile;
+
+  renderer = new THREE.WebGLRenderer({
+    antialias: !startPreferLite,
+    powerPreference: startPreferLite ? 'default' : 'high-performance',
+  });
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // All characters & trees use soft radial contact shadow decals, so disabling Three.js shadowMap saves huge mobile GPU cost!
+  renderer.shadowMap.enabled = false;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
+  renderer.toneMapping = startPreferLite ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.1;
   mount.appendChild(renderer.domElement);
 
+  function detectInitialTier() {
+    if (state.settings.lightweightMode) return 0; // Forced Lightweight Mode
+    const mem = navigator.deviceMemory || 8;
+    const cores = navigator.hardwareConcurrency || 8;
+    let gpuName = '';
+    try {
+      const gl = renderer.getContext();
+      const ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
+      if (ext) gpuName = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '');
+    } catch (_) {}
+    const isBudgetMobileGpu = /Mali-4|Mali-T|Mali-G3|Mali-G5|Adreno\s*\(TM\)\s*[345]|Adreno\s*\(TM\)\s*61|PowerVR|IMG|VideoCore/i.test(gpuName);
+    // 4GB RAM tablets (deviceMemory <= 4) boot directly into Ultra-Lightweight Mode so RAM/VRAM never spikes or freezes!
+    if (isTouchMobile && (mem <= 4 || cores <= 4 || isBudgetMobileGpu)) return 0;
+    if (isTouchMobile) return 1; // Smooth Balanced HD on 6GB-8GB+ tablets!
+    return 2; // Full Pixar quality on desktop!
+  }
+
+  // activeTier: 2 = High (Full Pixar), 1 = Balanced (Smooth Tablet), 0 = Lightweight (Ultra-Fast / Low-RAM)
+  let activeTier = detectInitialTier();
+  let worldBuiltLite = false;
+  let sceneEnvMap = null;
+  let rimLight = null;
+  let cullables = [];
+  let cullFrameCounter = 0;
+  let lastFrameAt = 0;
+  let worldBuiltAt = 0;
+  let fpsWinStart = 0;
+  let fpsWinFrames = 0;
+  let lowFpsStreak = 0;
+  let highFpsStreak = 0;
+  let lastDowngradeAt = 0;
+  let measuredFps = 60;
+
+  function updatePerfButtonUI() {
+    if (!perfToggleBtn) return;
+    const isManualLite = !!state.settings.lightweightMode;
+    const isLiteNow = activeTier === 0;
+    perfToggleBtn.textContent = isLiteNow ? '🪶' : '✨';
+    perfToggleBtn.classList.toggle('q3-perf-lite', isManualLite);
+    perfToggleBtn.classList.toggle('q3-perf-auto', !isManualLite && isLiteNow);
+    perfToggleBtn.title = isManualLite
+      ? 'Lightweight Mode ON (Tap for Auto/Full HD)'
+      : isLiteNow
+        ? 'Auto-Adapted to Lightweight Mode for smooth FPS & low RAM (Tap to Lock Lite)'
+        : activeTier === 1
+          ? 'Auto-Balanced Tablet Mode (Tap for Ultra-Lightweight Mode)'
+          : 'Full HD Mode with Auto-FPS Adaptation (Tap for Lightweight Mode)';
+  }
+
+  function applyQualityTier(tier) {
+    activeTier = Math.max(0, Math.min(2, tier));
+    const dpr = window.devicePixelRatio || 1;
+    const maxDpr = activeTier === 2 ? 1.75 : activeTier === 1 ? 1.15 : 0.85;
+    renderer.setPixelRatio(Math.min(dpr, maxDpr));
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    renderer.toneMapping = activeTier === 0 ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+    if (scene) {
+      scene.environment = activeTier === 2 ? sceneEnvMap : null;
+    }
+    if (rimLight) rimLight.visible = activeTier >= 1;
+    if (mistCylinder) mistCylinder.visible = activeTier >= 1;
+    sunbeams3D.forEach((sb) => { sb.mesh.visible = activeTier === 2; });
+    floatingIslands.forEach((fi) => { fi.mesh.visible = activeTier === 2; });
+    clouds3D.forEach((cl, i) => { cl.visible = activeTier === 2 || (activeTier === 1 && i % 2 === 0); });
+    const maxWeather = activeTier === 2 ? 76 : activeTier === 1 ? 26 : 12;
+    ambientParticles.forEach((ap, i) => { ap.mesh.visible = i < maxWeather; });
+    const maxFlyers = activeTier === 2 ? 14 : activeTier === 1 ? 8 : 4;
+    skyFlyers.forEach((sf, i) => { sf.mesh.visible = i < maxFlyers; });
+    if (activeTier < 2) {
+      heroPuffs.forEach((pf) => { pf.life = 0; pf.sprite.material.opacity = 0; });
+    }
+    updateCullables(true);
+    updatePerfButtonUI();
+    window.__quest3dPerf = {
+      tier: activeTier,
+      manualLite: !!state.settings.lightweightMode,
+      worldBuiltLite,
+      fps: Math.round(measuredFps),
+      pixelRatio: Number(renderer.getPixelRatio().toFixed(2)),
+    };
+  }
+
+  function updateCullables(force = false) {
+    if (!cullables.length) return;
+    cullFrameCounter = (cullFrameCounter + 1) % 6;
+    if (!force && cullFrameCounter !== 0) return;
+    const rad = activeTier === 2 ? 230 : activeTier === 1 ? 130 : 92;
+    const radSq = rad * rad;
+    const hx = heroPos.x, hz = heroPos.z;
+    for (let i = 0; i < cullables.length; i++) {
+      const c = cullables[i];
+      if (activeTier === 0 && c.heavy) {
+        c.obj.visible = false;
+        continue;
+      }
+      const dx = c.x - hx;
+      const dz = c.z - hz;
+      c.obj.visible = (dx * dx + dz * dz) <= radSq;
+    }
+  }
+
+  function updateAdaptivePerformance(now, rawDtMs) {
+    if (state.settings.lightweightMode) return; // Manual Lite lock
+    if (now - worldBuiltAt < 2200) {
+      fpsWinStart = now;
+      fpsWinFrames = 0;
+      return;
+    }
+    if (rawDtMs > 300) {
+      // Ignore background-tab / dialog pauses
+      fpsWinStart = now;
+      fpsWinFrames = 0;
+      return;
+    }
+    if (!fpsWinStart) fpsWinStart = now;
+    fpsWinFrames += 1;
+    const elapsed = now - fpsWinStart;
+    if (elapsed < 1200) return;
+    measuredFps = (fpsWinFrames * 1000) / elapsed;
+    fpsWinStart = now;
+    fpsWinFrames = 0;
+
+    if (window.__quest3dPerf) window.__quest3dPerf.fps = Math.round(measuredFps);
+
+    if (activeTier === 2) {
+      if (measuredFps < 18) {
+        lastDowngradeAt = now;
+        lowFpsStreak = 0;
+        applyQualityTier(1);
+      } else if (measuredFps < 33) {
+        lowFpsStreak += 1;
+        if (lowFpsStreak >= 2) {
+          lastDowngradeAt = now;
+          lowFpsStreak = 0;
+          applyQualityTier(1);
+        }
+      } else {
+        lowFpsStreak = 0;
+      }
+    } else if (activeTier === 1) {
+      if (measuredFps < 15) {
+        lastDowngradeAt = now;
+        lowFpsStreak = 0;
+        applyQualityTier(0);
+      } else if (measuredFps < 25) {
+        lowFpsStreak += 1;
+        highFpsStreak = 0;
+        if (lowFpsStreak >= 2) {
+          lastDowngradeAt = now;
+          lowFpsStreak = 0;
+          applyQualityTier(0);
+        }
+      } else if (measuredFps >= 52 && !worldBuiltLite && now - lastDowngradeAt > 15000) {
+        lowFpsStreak = 0;
+        highFpsStreak += 1;
+        if (highFpsStreak >= 6) {
+          highFpsStreak = 0;
+          applyQualityTier(2);
+        }
+      } else {
+        lowFpsStreak = 0;
+        highFpsStreak = 0;
+      }
+    }
+  }
+
+  function disposeScene(disposeSprites = false) {
+    if (scene) {
+      scene.traverse((obj) => {
+        if (obj.userData && obj.userData.ownedGeo && obj.geometry && typeof obj.geometry.dispose === 'function') {
+          obj.geometry.dispose();
+        }
+      });
+      scene.clear();
+    }
+    if (sceneEnvMap && typeof sceneEnvMap.dispose === 'function') {
+      sceneEnvMap.dispose();
+      sceneEnvMap = null;
+    }
+    if (disposeSprites) {
+      spriteTexCache.forEach((t) => { if (t && typeof t.dispose === 'function') t.dispose(); });
+      spriteTexCache.clear();
+    }
+    if (renderer && renderer.renderLists) renderer.renderLists.dispose();
+    cullables = [];
+  }
+
+  // Pre-allocated scratch math objects (zero per-frame GC stutters on mobile!)
+  const _tmpSky = new THREE.Color();
+  const _tmpFog = new THREE.Color();
+  const _tmpWhite = new THREE.Color(0xffffff);
+  const _tmpNormal = new THREE.Vector3();
+  const _tmpDesiredCam = new THREE.Vector3();
+  const _tmpLookTarget = new THREE.Vector3();
+
+  updatePerfButtonUI();
+
   const texLoader = new THREE.TextureLoader();
+  const spriteTexCache = new Map();
   function loadTex(url) {
+    if (spriteTexCache.has(url)) return spriteTexCache.get(url);
     const t = texLoader.load(url);
     t.colorSpace = THREE.SRGBColorSpace;
+    if (activeTier === 0) {
+      t.generateMipmaps = false;
+      t.minFilter = THREE.LinearFilter;
+    }
+    spriteTexCache.set(url, t);
     return t;
   }
 
@@ -993,7 +1205,18 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
   }
 
   function build3DWorld() {
+    disposeScene();
     const q = activeQ();
+    if (state.settings.lightweightMode) activeTier = 0;
+    const buildLite = activeTier === 0;
+    worldBuiltLite = buildLite;
+    setAssetQualityMode(buildLite);
+    worldBuiltAt = performance.now();
+    fpsWinStart = 0;
+    fpsWinFrames = 0;
+    lowFpsStreak = 0;
+    highFpsStreak = 0;
+
     scene = new THREE.Scene();
     scene.background = new THREE.Color(q.skyTint);
     scene.fog = new THREE.FogExp2(q.fogHex, 0.0046);
@@ -1017,26 +1240,28 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     const skyTex = loadTex(q.skyPano);
     skyTex.wrapS = THREE.RepeatWrapping;
     skyDomeMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(420, 32, 20),
+      new THREE.SphereGeometry(420, buildLite ? 20 : 32, buildLite ? 12 : 20),
       new THREE.MeshBasicMaterial({ map: skyTex, color: q.skyTint, side: THREE.BackSide, fog: false })
     );
     skyDomeMesh.rotation.y = Math.PI * 0.5;
     scene.add(skyDomeMesh);
 
     // Atmospheric Horizon Mist Cylinder blending the valley floor invisibly into every 360 skybox!
-    mistCylinder = buildHorizonMistCylinder(q.fogHex);
-    scene.add(mistCylinder);
+    mistCylinder = buildLite ? null : buildHorizonMistCylinder(q.fogHex);
+    if (mistCylinder) scene.add(mistCylinder);
 
-    // Procedural Sky + Sun PMREM Environment Map so ALL PBR metals, brass, crystals & water gleam!
-    scene.environment = buildSkyEnvironmentMap(renderer, q.skyTint, q.sunHex, q.grassTint);
+    // Procedural Sky + Sun PMREM Environment Map (built only on non-lite worlds to save mobile RAM & GPU!)
+    sceneEnvMap = buildLite ? null : buildSkyEnvironmentMap(renderer, q.skyTint, q.sunHex, q.grassTint);
+    scene.environment = activeTier === 2 ? sceneEnvMap : null;
 
-    hemiLight = new THREE.HemisphereLight(q.sunHex, q.grassTint, 1.05);
+    hemiLight = new THREE.HemisphereLight(q.sunHex, q.grassTint, buildLite ? 1.18 : 1.05);
     scene.add(hemiLight);
-    sunLight = new THREE.DirectionalLight(q.sunHex, 1.35);
+    sunLight = new THREE.DirectionalLight(q.sunHex, buildLite ? 1.2 : 1.35);
     sunLight.position.set(24, 48, 22);
     scene.add(sunLight);
-    const rimLight = new THREE.DirectionalLight(q.lanternHex, 0.55);
+    rimLight = new THREE.DirectionalLight(q.lanternHex, 0.55);
     rimLight.position.set(-28, 24, -36);
+    rimLight.visible = !buildLite;
     scene.add(rimLight);
 
     // Minimum 10 questions per fairytale story (growing up to 12 on later quests)!
@@ -1088,11 +1313,14 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
 
     // 6-Vertex Sculpted Terrain Berm & Grassy Verge with CARVED RIVER GORGES under every bridge!
     const bankSlot = q.propStyle === 'snow_icicles' ? 'snow' : q.propStyle === 'coral_bubbles' ? 'sand' : 'moss';
+    const segBerm = buildLite ? 110 : 240;
+    const segRoad = buildLite ? 120 : 260;
     const bankMesh = buildTerrainBermMesh(
-      routeCurve, 240,
+      routeCurve, segBerm,
       makePBRMaterial(bankSlot, { rx: 1, ry: 1, tint: 0xe6faec, roughness: 0.92, normalScale: 1.45, side: THREE.DoubleSide }),
       bridgeTs
     );
+    bankMesh.userData.ownedGeo = true;
     scene.add(bankMesh);
 
     // Winding 3D PHOTOGRAPHIC COBBLESTONE / TIMBER BOARDWALK / STONE TILE ROAD + SOLID EXTRUDED 3D CURBS!
@@ -1101,39 +1329,45 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
       : q.propStyle === 'crystal_spires' || q.propStyle === 'dawn_arches' ? 'tiles'
       : 'cobble';
     const roadRibbon = buildRibbonMesh(
-      routeCurve, 3.6, 0.08, 260,
+      routeCurve, 3.6, 0.08, segRoad,
       makePBRMaterial(roadSlot, { rx: 1, ry: 1, tint: q.roadHex, roughness: 0.7, normalScale: 1.65, side: THREE.DoubleSide }),
       bridgeTs
     );
+    roadRibbon.userData.ownedGeo = true;
     scene.add(roadRibbon);
 
     const curbMat = makePBRMaterial('brick', { rx: 1, ry: 1, tint: q.curbHex, roughness: 0.65, normalScale: 1.5, side: THREE.DoubleSide });
-    scene.add(buildCurbRibbon(routeCurve, -1, 3.82, 240, curbMat, bridgeTs));
-    scene.add(buildCurbRibbon(routeCurve, 1, 3.82, 240, curbMat, bridgeTs));
+    const curbL = buildCurbRibbon(routeCurve, -1, 3.82, segBerm, curbMat, bridgeTs); curbL.userData.ownedGeo = true;
+    const curbR = buildCurbRibbon(routeCurve, 1, 3.82, segBerm, curbMat, bridgeTs); curbR.userData.ownedGeo = true;
+    scene.add(curbL, curbR);
 
-    // Real Poly Haven Photogrammetry Street Lamps with Lit Bulb Cores & Warm Additive Glow Halos (skip bridges!)
+    // Street Lamps with Lit Bulb Cores & Warm Additive Glow Halos (distance-culled & scaled for Lite mode!)
     lampGlows = [];
-    for (let i = 1; i < 32; i++) {
-      const lt = i / 32;
+    const lampCount = buildLite ? 15 : 32;
+    for (let i = 1; i < lampCount; i++) {
+      const lt = i / lampCount;
       if (allStageTs.some((st) => Math.abs(lt - st) < 0.022)) continue;
       const fr = getRouteFrame(lt);
       const sideX = i % 2 === 0 ? -4.55 : 4.55;
       const lx = fr.pos.x + fr.right.x * sideX;
       const lz = fr.pos.z + fr.right.z * sideX;
-      placeGlowingRoadLamp(scene, q.realm === 'unicorn', lx, fr.pos.y, lz, fr.yaw, q.lanternHex, lampGlows);
+      const lampGrp = placeGlowingRoadLamp(scene, q.realm === 'unicorn', lx, fr.pos.y, lz, fr.yaw, q.lanternHex, lampGlows);
+      cullables.push({ obj: lampGrp, x: lx, z: lz, heavy: !buildLite && (i % 2 === 1) });
     }
 
     // Photorealistic Sunlit Rolling Hills pushed comfortably back from the verge!
     const hillSlot = q.propStyle === 'snow_icicles' ? 'snow' : q.propStyle === 'canyon_beacons' ? 'rock' : 'grass';
     const hillMat = makePBRMaterial(hillSlot, { rx: 4, ry: 4, tint: q.hillHex, roughness: 0.9, normalScale: 0.95 });
-    for (let i = 0; i < 30; i++) {
-      const ht = (i + 0.5) / 30;
+    const hillCount = buildLite ? 14 : 30;
+    const hillDetail = buildLite ? 1 : 2;
+    for (let i = 0; i < hillCount; i++) {
+      const ht = (i + 0.5) / hillCount;
       if (bridgeTs.some((bt) => Math.abs(ht - bt) < 0.032)) continue;
       const fr = getRouteFrame(ht);
       const side = i % 2 === 0 ? -1 : 1;
       const r = 12 + (i % 4) * 3;
       const dist = 25 + r * 1.25;
-      const hGeo = new THREE.IcosahedronGeometry(r, 2);
+      const hGeo = new THREE.IcosahedronGeometry(r, hillDetail);
       const hp = hGeo.attributes.position;
       for (let vi = 0; vi < hp.count; vi++) {
         const vx = hp.getX(vi), vy = hp.getY(vi), vz = hp.getZ(vi);
@@ -1143,93 +1377,94 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
       hGeo.computeVertexNormals();
       const hill = new THREE.Mesh(hGeo, hillMat);
       hill.scale.set(1.4, 0.48, 1.25);
-      hill.position.set(fr.pos.x + fr.right.x * side * dist, fr.pos.y - 4.2, fr.pos.z + fr.right.z * side * dist);
+      const hx = fr.pos.x + fr.right.x * side * dist;
+      const hz = fr.pos.z + fr.right.z * side * dist;
+      hill.position.set(hx, fr.pos.y - 4.2, hz);
       scene.add(hill);
+      cullables.push({ obj: hill, x: hx, z: hz, heavy: false });
     }
 
-    // Evolving Photorealistic 3D Scenery Props across Zones 1, 2, and 3 (strictly outside obstacles & bridges!)
+    // Evolving 3D Scenery Props across Zones 1, 2, and 3 (distance-culled & streamlined in Lite mode!)
     const zone2Style = q.realm === 'unicorn' ? 'crystal_spires' : 'moon_lanterns';
     const zone3Style = q.realm === 'unicorn' ? 'dawn_arches' : 'lightning_pillars';
-    for (let i = 0; i < 66; i++) {
-      const t = (i + 1) / 68;
+    const propCount = buildLite ? 26 : 66;
+    for (let i = 0; i < propCount; i++) {
+      const t = (i + 1) / (propCount + 2);
       if (allStageTs.some((st) => Math.abs(t - st) < 0.025)) continue;
       const fr = getRouteFrame(t);
       const side = i % 2 === 0 ? -1 : 1;
       const dist = 7.4 + (i % 3) * 2.5;
       const style = t < 0.34 ? q.propStyle : t < 0.68 ? zone2Style : zone3Style;
-      populateRichRoadsideProp(
-        scene, style,
-        fr.pos.x + fr.right.x * side * dist,
-        fr.pos.y - 0.16,
-        fr.pos.z + fr.right.z * side * dist,
-        i
-      );
+      const px = fr.pos.x + fr.right.x * side * dist;
+      const pz = fr.pos.z + fr.right.z * side * dist;
+      const holder = populateRichRoadsideProp(scene, style, px, fr.pos.y - 0.16, pz, i);
+      cullables.push({ obj: holder, x: px, z: pz, heavy: !buildLite && (i % 2 === 1) });
     }
 
     // Carved Stone Portal Archways with Pillars, Capitals & Hanging Chandeliers spanning Zone transitions!
-    [0.2, 0.34, 0.52, 0.68, 0.84].forEach((zt) => {
+    (buildLite ? [0.34, 0.68] : [0.2, 0.34, 0.52, 0.68, 0.84]).forEach((zt) => {
       const fr = getRouteFrame(zt);
       const isMajor = zt === 0.34 || zt === 0.68;
       const portal = buildRealZonePortal3D(isMajor);
       portal.position.copy(fr.pos);
       portal.rotation.y = fr.yaw;
       scene.add(portal);
+      cullables.push({ obj: portal, x: fr.pos.x, z: fr.pos.z, heavy: !isMajor });
     });
 
-    // Real Poly Haven Photogrammetry Ferns, Flowers, Grass Clumps & Moss + Curb-Hugging Micro-Flora!
-    const structuralStageTs = stagePlan.filter((sp) => sp.st.kind === 'bridge' || sp.st.kind === 'gate').map((sp) => sp.stT);
-    for (let i = 0; i < 80; i++) {
-      const ft = (i + 0.5) / 82;
-      const nearStructural = structuralStageTs.some((st) => Math.abs(ft - st) < 0.024);
-      if (nearStructural) continue;
-      const nearAnyStage = allStageTs.some((st) => Math.abs(ft - st) < 0.022);
-      const fr = getRouteFrame(ft);
-      const side = i % 2 === 0 ? -1 : 1;
-      if (!nearAnyStage) {
-        const dist = 6.2 + (i % 3) * 1.35;
-        populateRealForegroundFoliage(
-          scene,
-          fr.pos.x + fr.right.x * side * dist,
-          fr.pos.y - 0.15,
-          fr.pos.z + fr.right.z * side * dist,
-          i
-        );
-      }
-      // Tight curb-hugging miniature flowers/moss strictly outside brick curb (even beside rockslides!)
-      if (i % 2 === 0 || nearAnyStage) {
-        const mDist = 5.0 + (i % 3) * 0.35;
-        const mName = i % 4 === 0 ? 'flower_emp' : 'flower_cel';
-        placeRealModel(scene, mName, {
-          height: 0.65,
-          x: fr.pos.x + fr.right.x * (-side) * mDist,
-          y: fr.pos.y - 0.16,
-          z: fr.pos.z + fr.right.z * (-side) * mDist,
-          rotY: i * 1.7,
-        });
+    // Real Poly Haven Photogrammetry Ferns, Flowers, Grass Clumps & Moss (skipped in Lite mode to slash RAM & GPU load!)
+    if (!buildLite) {
+      const structuralStageTs = stagePlan.filter((sp) => sp.st.kind === 'bridge' || sp.st.kind === 'gate').map((sp) => sp.stT);
+      for (let i = 0; i < 80; i++) {
+        const ft = (i + 0.5) / 82;
+        const nearStructural = structuralStageTs.some((st) => Math.abs(ft - st) < 0.024);
+        if (nearStructural) continue;
+        const nearAnyStage = allStageTs.some((st) => Math.abs(ft - st) < 0.022);
+        const fr = getRouteFrame(ft);
+        const side = i % 2 === 0 ? -1 : 1;
+        if (!nearAnyStage) {
+          const dist = 6.2 + (i % 3) * 1.35;
+          const fx = fr.pos.x + fr.right.x * side * dist;
+          const fz = fr.pos.z + fr.right.z * side * dist;
+          const anchor = populateRealForegroundFoliage(scene, fx, fr.pos.y - 0.15, fz, i);
+          if (anchor) cullables.push({ obj: anchor, x: fx, z: fz, heavy: true });
+        }
+        if (i % 2 === 0 || nearAnyStage) {
+          const mDist = 5.0 + (i % 3) * 0.35;
+          const mName = i % 4 === 0 ? 'flower_emp' : 'flower_cel';
+          const mx = fr.pos.x + fr.right.x * (-side) * mDist;
+          const mz = fr.pos.z + fr.right.z * (-side) * mDist;
+          const anchor = placeRealModel(scene, mName, {
+            height: 0.65, x: mx, y: fr.pos.y - 0.16, z: mz, rotY: i * 1.7,
+          });
+          if (anchor) cullables.push({ obj: anchor, x: mx, z: mz, heavy: true });
+        }
       }
     }
 
-    // Floating Rocky PBR Sky Islands with Crystal Clusters hovering above the valleys!
+    // Floating Rocky PBR Sky Islands (full mode only!)
     floatingIslands = [];
-    const islRockMat = makePBRMaterial('rock', { rx: 2, ry: 2, roughness: 0.92, normalScale: 1.6 });
-    const islGrassMat = makePBRMaterial('moss', { rx: 2, ry: 2, tint: q.hillHex, roughness: 0.88 });
-    for (let i = 0; i < 8; i++) {
-      const fr = getRouteFrame(0.08 + i * 0.11);
-      const side = i % 2 === 0 ? -1 : 1;
-      const isl = new THREE.Group();
-      const base = new THREE.Mesh(new THREE.ConeGeometry(4.4, 5.6, 10), islRockMat);
-      base.rotation.x = Math.PI;
-      base.position.y = -2.6;
-      const topGrass = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.2, 0.85, 12), islGrassMat);
-      const cry = buildCrystalCluster3D(q.lanternHex, 0.9);
-      cry.position.y = 0.4;
-      isl.add(base, topGrass, cry);
-      const ix = fr.pos.x + fr.right.x * side * (25 + (i % 3) * 6);
-      const iy = fr.pos.y + 17 + (i % 3) * 4;
-      const iz = fr.pos.z + fr.right.z * side * (25 + (i % 3) * 6);
-      isl.position.set(ix, iy, iz);
-      scene.add(isl);
-      floatingIslands.push({ mesh: isl, baseY: iy, phase: i * 0.9 });
+    if (!buildLite) {
+      const islRockMat = makePBRMaterial('rock', { rx: 2, ry: 2, roughness: 0.92, normalScale: 1.6 });
+      const islGrassMat = makePBRMaterial('moss', { rx: 2, ry: 2, tint: q.hillHex, roughness: 0.88 });
+      for (let i = 0; i < 8; i++) {
+        const fr = getRouteFrame(0.08 + i * 0.11);
+        const side = i % 2 === 0 ? -1 : 1;
+        const isl = new THREE.Group();
+        const base = new THREE.Mesh(new THREE.ConeGeometry(4.4, 5.6, 10), islRockMat);
+        base.rotation.x = Math.PI;
+        base.position.y = -2.6;
+        const topGrass = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.2, 0.85, 12), islGrassMat);
+        const cry = buildCrystalCluster3D(q.lanternHex, 0.9);
+        cry.position.y = 0.4;
+        isl.add(base, topGrass, cry);
+        const ix = fr.pos.x + fr.right.x * side * (25 + (i % 3) * 6);
+        const iy = fr.pos.y + 17 + (i % 3) * 4;
+        const iz = fr.pos.z + fr.right.z * side * (25 + (i % 3) * 6);
+        isl.position.set(ix, iy, iz);
+        scene.add(isl);
+        floatingIslands.push({ mesh: isl, baseY: iy, phase: i * 0.9 });
+      }
     }
 
     // Towering PBR Summit Landmark (Multi-Tower Castle with real GLTF Castle Door OR Jagged Rock Volcano!)
@@ -1243,8 +1478,9 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     // Animated 3D Soaring 4-Wing Painted Butterflies!
     const bflyHex = ['#f472b6', '#facc15', '#38bdf8', '#c084fc', '#4ade80', '#fb7185'];
     skyFlyers = [];
-    for (let i = 0; i < 14; i++) {
-      const fr = getRouteFrame((i + 0.5) / 14);
+    const flyerCount = buildLite ? 4 : 14;
+    for (let i = 0; i < flyerCount; i++) {
+      const fr = getRouteFrame((i + 0.5) / flyerCount);
       const wingMat = new THREE.MeshBasicMaterial({ map: getButterflyWingTex(bflyHex[i % bflyHex.length]), transparent: true, alphaTest: 0.2, side: THREE.DoubleSide });
       const fg = new THREE.Group();
       const lw = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), wingMat); lw.position.x = -0.35; lw.scale.x = -1;
@@ -1255,43 +1491,47 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
       skyFlyers.push({ mesh: fg, lw, rw, center: fr.pos.clone(), radius: 4 + (i % 4) * 2, speed: 0.001 + (i % 3) * 0.0004, phase: i * 1.3 });
     }
 
-    // Soft Painted High-Altitude Cumulus Clouds framing the upper sky!
+    // Soft Painted High-Altitude Cumulus Clouds (skipped in Lite mode!)
     clouds3D = [];
     ambientParticles = [];
-    const cloudSpriteMat = new THREE.SpriteMaterial({ map: getSoftCloudTexture(), transparent: true, opacity: 0.82, depthWrite: false });
-    for (let i = 0; i < 18; i++) {
-      const fr = getRouteFrame(i / 18);
-      const side = i % 2 === 0 ? -1 : 1;
-      const cl = new THREE.Sprite(cloudSpriteMat);
-      const sc = 10 + (i % 3) * 3;
-      cl.scale.set(sc * 1.7, sc, 1);
-      cl.position.set(
-        fr.pos.x + fr.right.x * side * (24 + (i % 3) * 12),
-        fr.pos.y + 24 + (i % 4) * 4,
-        fr.pos.z + fr.right.z * side * (24 + (i % 3) * 12)
-      );
-      scene.add(cl);
-      clouds3D.push(cl);
+    if (!buildLite) {
+      const cloudSpriteMat = new THREE.SpriteMaterial({ map: getSoftCloudTexture(), transparent: true, opacity: 0.82, depthWrite: false });
+      for (let i = 0; i < 18; i++) {
+        const fr = getRouteFrame(i / 18);
+        const side = i % 2 === 0 ? -1 : 1;
+        const cl = new THREE.Sprite(cloudSpriteMat);
+        const sc = 10 + (i % 3) * 3;
+        cl.scale.set(sc * 1.7, sc, 1);
+        cl.position.set(
+          fr.pos.x + fr.right.x * side * (24 + (i % 3) * 12),
+          fr.pos.y + 24 + (i % 4) * 4,
+          fr.pos.z + fr.right.z * side * (24 + (i % 3) * 12)
+        );
+        scene.add(cl);
+        clouds3D.push(cl);
+      }
     }
 
-    // Volumetric Pixar Sunbeams / God-Rays slanted across scenic bends & bridges!
+    // Volumetric Pixar Sunbeams / God-Rays (full mode only!)
     sunbeams3D = [];
-    const sbTex = getSunbeamTexture();
-    const sbPlane = new THREE.PlaneGeometry(16, 40);
-    for (let i = 0; i < 8; i++) {
-      const fr = getRouteFrame(0.08 + i * 0.11);
-      const mat = new THREE.MeshBasicMaterial({
-        map: sbTex, color: q.sunHex, transparent: true, opacity: 0.18,
-        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
-      });
-      const sb = new THREE.Mesh(sbPlane, mat);
-      sb.position.set(fr.pos.x + fr.right.x * (i % 2 === 0 ? -4 : 4), fr.pos.y + 18, fr.pos.z);
-      sb.rotation.set(0, fr.yaw + 0.35, -0.22);
-      scene.add(sb);
-      sunbeams3D.push({ mesh: sb, mat, phase: i * 1.1 });
+    if (!buildLite) {
+      const sbTex = getSunbeamTexture();
+      const sbPlane = new THREE.PlaneGeometry(16, 40);
+      for (let i = 0; i < 8; i++) {
+        const fr = getRouteFrame(0.08 + i * 0.11);
+        const mat = new THREE.MeshBasicMaterial({
+          map: sbTex, color: q.sunHex, transparent: true, opacity: 0.18,
+          blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+        });
+        const sb = new THREE.Mesh(sbPlane, mat);
+        sb.position.set(fr.pos.x + fr.right.x * (i % 2 === 0 ? -4 : 4), fr.pos.y + 18, fr.pos.z);
+        sb.rotation.set(0, fr.yaw + 0.35, -0.22);
+        scene.add(sb);
+        sunbeams3D.push({ mesh: sb, mat, phase: i * 1.1 });
+      }
     }
 
-    // Living Biome-Specific Textured Weather Particles (iridescent bubbles / lacy snowflakes / petals / additive fireflies!)
+    // Living Biome-Specific Textured Weather Particles (12 in Lite mode, up to 76 in Full mode!)
     const weatherKind = q.propStyle === 'coral_bubbles' ? 'bubble'
       : q.propStyle === 'snow_icicles' ? 'snow'
       : (q.propStyle === 'moon_lanterns' || q.propStyle === 'crystal_spires' || q.propStyle === 'lightning_pillars') ? 'firefly'
@@ -1303,7 +1543,8 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
       blending: weatherKind === 'firefly' ? THREE.AdditiveBlending : THREE.NormalBlending,
       depthWrite: false,
     });
-    for (let i = 0; i < 76; i++) {
+    const weatherCount = buildLite ? 12 : 76;
+    for (let i = 0; i < weatherCount; i++) {
       const fr = getRouteFrame(Math.random());
       const pt = new THREE.Sprite(wSpriteMat);
       const sc = weatherKind === 'bubble' ? (0.45 + Math.random() * 0.55) : weatherKind === 'snow' ? (0.4 + Math.random() * 0.45) : (0.38 + Math.random() * 0.42);
@@ -1317,17 +1558,19 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
       });
     }
 
-    // Pooled Delicate Hero Footstep Dust/Sparkle Cluster (warm cream/gold Nintendo micro-motes!)
+    // Pooled Delicate Hero Footstep Dust/Sparkle Cluster (full mode only!)
     heroPuffs = [];
-    const puffTex = getBiomeParticleTexture(weatherKind === 'bubble' ? 'bubble' : 'firefly');
-    for (let i = 0; i < 32; i++) {
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({
-        map: puffTex, color: 0xfef3c7, transparent: true, opacity: 0,
-        blending: THREE.AdditiveBlending, depthWrite: false,
-      }));
-      sp.scale.set(0.32, 0.32, 1);
-      scene.add(sp);
-      heroPuffs.push({ sprite: sp, vx: 0, vy: 0, vz: 0, life: 0 });
+    if (!buildLite) {
+      const puffTex = getBiomeParticleTexture(weatherKind === 'bubble' ? 'bubble' : 'firefly');
+      for (let i = 0; i < 32; i++) {
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: puffTex, color: 0xfef3c7, transparent: true, opacity: 0,
+          blending: THREE.AdditiveBlending, depthWrite: false,
+        }));
+        sp.scale.set(0.32, 0.32, 1);
+        scene.add(sp);
+        heroPuffs.push({ sprite: sp, vx: 0, vy: 0, vz: 0, life: 0 });
+      }
     }
 
     // Sculpted Beveled 5-Pointed 3D Gold Star Coins (Mario Kart collectible!)
@@ -1447,6 +1690,7 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
 
     updateBag();
     updateMinimap();
+    applyQualityTier(activeTier);
     const introClip = `fq_${q.id}_intro`;
     lastSpoken = introClip;
     showSpeaker(q.starImg, 18000);
@@ -1749,6 +1993,27 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     doSuperJump();
   });
 
+  root.querySelector('#q3-perf-toggle').addEventListener('click', (e) => {
+    e.stopPropagation();
+    state.settings.lightweightMode = !state.settings.lightweightMode;
+    onSave();
+    playSfx('tap', state.settings.soundEnabled);
+    if (state.settings.lightweightMode) {
+      // Instant in-place switch to Ultra-Lightweight Mode (ZERO quest reset!)
+      applyQualityTier(0);
+    } else {
+      activeTier = isTouchMobile ? 1 : 2;
+      lowFpsStreak = 0;
+      highFpsStreak = 0;
+      if (worldBuiltLite) {
+        stopSpeaking();
+        build3DWorld();
+      } else {
+        applyQualityTier(activeTier);
+      }
+    }
+  });
+
   root.querySelector('#q3-open-picker').addEventListener('click', () => {
     renderQuestPicker();
     pickerEl.style.display = 'flex';
@@ -1772,6 +2037,7 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     stopSpeaking();
     cancelAnimationFrame(rafId);
     window.removeEventListener('resize', onResize);
+    disposeScene(true);
     if (renderer) renderer.dispose();
     playSfx('tap', state.settings.soundEnabled);
     onBack();
@@ -1793,12 +2059,19 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
 
   function animate(now) {
     if (destroyed) return;
+    const rawDtMs = lastFrameAt ? (now - lastFrameAt) : 16.67;
+    lastFrameAt = now;
+    // Frame-rate independent time scaling so even 20-30fps tablets move at full speed and NEVER get stuck!
+    const dtScale = Math.max(0.4, Math.min(3.0, rawDtMs / 16.667));
+    const lerpF = (k) => 1 - Math.pow(1 - k, dtScale);
+    updateAdaptivePerformance(now, rawDtMs);
+
     const q = activeQ();
 
     const maxT = getMaxAllowedT();
     if (storyPhase === 'walking') {
-      targetT = Math.min(maxT, heroT + 0.015);
-      targetOffsetX += (0 - targetOffsetX) * 0.025;
+      targetT = Math.min(maxT, heroT + 0.015 * dtScale);
+      targetOffsetX += (0 - targetOffsetX) * lerpF(0.025);
       if (heroT >= finaleT - 0.02 && obstacles.every((o) => o.cleared)) {
         storyPhase = 'finale_wait';
         heroHappyUntil = now + 4000;
@@ -1809,56 +2082,54 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     let moving = false;
     if (Math.abs(dt) > 0.00025) {
       moving = true;
-      const stepT = Math.min(Math.abs(dt), (storyPhase === 'walking' ? 0.19 : 0.24) / routeLength);
+      const stepT = Math.min(Math.abs(dt), ((storyPhase === 'walking' ? 0.19 : 0.24) * dtScale) / routeLength);
       heroT += Math.sign(dt) * stepT;
-      walkPhase += 0.26;
+      walkPhase += 0.26 * dtScale;
     } else {
-      walkPhase += 0.05;
+      walkPhase += 0.05 * dtScale;
     }
-    heroOffsetX += (targetOffsetX - heroOffsetX) * 0.08;
+    heroOffsetX += (targetOffsetX - heroOffsetX) * lerpF(0.08);
 
     const hFr = getRouteFrame(heroT);
     heroPos.copy(hFr.pos).addScaledVector(hFr.right, heroOffsetX);
+    updateCullables(false);
 
     // Smoothly evolve the 3D Scene Atmosphere (Sky, Fog, Lighting) across Zones 1 -> 2 -> 3!
     if (zoneColors.length === 3) {
-      const curSky = new THREE.Color();
-      const curFog = new THREE.Color();
       if (heroT < 0.5) {
         const f = Math.min(1, heroT / 0.5);
-        curSky.copy(zoneColors[0].sky).lerp(zoneColors[1].sky, f);
-        curFog.copy(zoneColors[0].fog).lerp(zoneColors[1].fog, f);
+        _tmpSky.copy(zoneColors[0].sky).lerp(zoneColors[1].sky, f);
+        _tmpFog.copy(zoneColors[0].fog).lerp(zoneColors[1].fog, f);
       } else {
         const f = Math.min(1, (heroT - 0.5) / 0.5);
-        curSky.copy(zoneColors[1].sky).lerp(zoneColors[2].sky, f);
-        curFog.copy(zoneColors[1].fog).lerp(zoneColors[2].fog, f);
+        _tmpSky.copy(zoneColors[1].sky).lerp(zoneColors[2].sky, f);
+        _tmpFog.copy(zoneColors[1].fog).lerp(zoneColors[2].fog, f);
       }
-      scene.background.copy(curSky);
-      scene.fog.color.copy(curFog);
+      scene.background.copy(_tmpSky);
+      scene.fog.color.copy(_tmpFog);
       if (skyDomeMesh) {
         skyDomeMesh.position.set(heroPos.x, heroPos.y + 10, heroPos.z);
-        // Keep painted 360 skyboxes vibrant & crisp instead of muddying them dark!
-        skyDomeMesh.material.color.copy(curSky).lerp(new THREE.Color(0xffffff), 0.72);
+        skyDomeMesh.material.color.copy(_tmpSky).lerp(_tmpWhite, 0.72);
       }
-      if (mistCylinder) {
+      if (mistCylinder && mistCylinder.visible) {
         mistCylinder.position.set(heroPos.x, heroPos.y + 8, heroPos.z);
       }
     }
 
-    heroJumpY += heroJumpVy;
-    heroJumpVy -= 0.026;
+    heroJumpY += heroJumpVy * dtScale;
+    heroJumpVy -= 0.026 * dtScale;
     if (heroJumpY < 0) {
       heroJumpY = 0; heroJumpVy = 0;
       if (wasAirborne) {
         wasAirborne = false;
-        spawn3DConfetti(heroPos.x, heroPos.y + 0.35, heroPos.z, 10);
+        spawn3DConfetti(heroPos.x, heroPos.y + 0.35, heroPos.z, activeTier === 0 ? 5 : 10);
       }
     } else if (heroJumpY > 0.3) {
       wasAirborne = true;
     }
 
-    // Emit delicate cluster of 3 tiny warm dust/sparkle footstep puffs!
-    if (moving && heroJumpY < 0.05 && heroPuffs.length) {
+    // Emit delicate cluster of 3 tiny warm dust/sparkle footstep puffs (Full HD mode only!)
+    if (activeTier === 2 && moving && heroJumpY < 0.05 && heroPuffs.length) {
       const sgn = Math.sin(walkPhase) >= 0 ? 1 : -1;
       if (sgn !== lastFootStepSign) {
         lastFootStepSign = sgn;
@@ -1880,20 +2151,24 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
         }
       }
     }
-    for (const pf of heroPuffs) {
-      if (pf.life > 0) {
-        pf.life -= 0.042;
-        pf.sprite.position.x += pf.vx;
-        pf.sprite.position.y += pf.vy;
-        pf.sprite.position.z += pf.vz;
-        pf.sprite.material.opacity = Math.max(0, pf.life * 0.65);
-        const sc = 0.22 + (1 - pf.life) * 0.26;
-        pf.sprite.scale.set(sc, sc, 1);
+    if (activeTier === 2 && heroPuffs.length) {
+      for (const pf of heroPuffs) {
+        if (pf.life > 0) {
+          pf.life -= 0.042 * dtScale;
+          pf.sprite.position.x += pf.vx * dtScale;
+          pf.sprite.position.y += pf.vy * dtScale;
+          pf.sprite.position.z += pf.vz * dtScale;
+          pf.sprite.material.opacity = Math.max(0, pf.life * 0.65);
+          const sc = 0.22 + (1 - pf.life) * 0.26;
+          pf.sprite.scale.set(sc, sc, 1);
+        }
       }
     }
-    sunbeams3D.forEach((sb) => {
-      sb.mat.opacity = 0.13 + Math.sin(now / 1400 + sb.phase) * 0.05;
-    });
+    if (activeTier === 2) {
+      sunbeams3D.forEach((sb) => {
+        sb.mat.opacity = 0.13 + Math.sin(now / 1400 + sb.phase) * 0.05;
+      });
+    }
 
     const stepHop = moving && heroJumpY < 0.05 ? Math.abs(Math.sin(walkPhase)) * 0.45 : 0;
     heroGroup.position.set(heroPos.x, heroPos.y + 0.09 + stepHop + heroJumpY, heroPos.z);
@@ -1903,35 +2178,36 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
       heroGroup.userData.mat.needsUpdate = true;
     }
     // Tilt soft radial shadow plane to hug the exact uphill/downhill road slope!
-    const roadNormal = new THREE.Vector3().crossVectors(hFr.right, hFr.tangent).normalize();
+    _tmpNormal.crossVectors(hFr.right, hFr.tangent).normalize();
     heroGroup.userData.shadow.position.y = 0.08 - (stepHop + heroJumpY);
-    heroGroup.userData.shadow.quaternion.setFromUnitVectors(UP, roadNormal);
+    heroGroup.userData.shadow.quaternion.setFromUnitVectors(UP, _tmpNormal);
     heroGroup.userData.shadow.rotateX(-Math.PI / 2);
 
-    // Dynamic 3D Perspective-Changing Chase Camera (turns with curves, tilts up on climbs, sweeps scenic angles!)
+    // Dynamic 3D Perspective-Changing Chase Camera (frame-rate independent lerp!)
+    const camLerp = lerpF(0.075);
     if (finaleOpened) {
-      finaleOrbitT += 0.012;
-      camera.position.x += (finalePos.x + Math.sin(finaleOrbitT) * 12 - camera.position.x) * 0.05;
-      camera.position.y += (finalePos.y + 6.4 - camera.position.y) * 0.05;
-      camera.position.z += (finalePos.z + Math.cos(finaleOrbitT) * 12 - camera.position.z) * 0.05;
+      finaleOrbitT += 0.012 * dtScale;
+      const finLerp = lerpF(0.05);
+      camera.position.x += (finalePos.x + Math.sin(finaleOrbitT) * 12 - camera.position.x) * finLerp;
+      camera.position.y += (finalePos.y + 6.4 - camera.position.y) * finLerp;
+      camera.position.z += (finalePos.z + Math.cos(finaleOrbitT) * 12 - camera.position.z) * finLerp;
       camera.lookAt(finalePos.x, finalePos.y + 2.2, finalePos.z);
     } else {
       const scenicSway = Math.sin(heroT * Math.PI * 6) * 2.2;
       const climbBoost = Math.max(0, hFr.tangent.y * 5.0);
-      const desiredCam = heroPos.clone()
+      _tmpDesiredCam.copy(heroPos)
         .addScaledVector(hFr.tangent, -10.8)
-        .addScaledVector(hFr.right, scenicSway)
-        .add(new THREE.Vector3(0, 5.2 + climbBoost + heroJumpY * 0.35, 0));
-      camera.position.lerp(desiredCam, 0.075);
-      const lookTarget = heroPos.clone()
-        .addScaledVector(hFr.tangent, 11.0)
-        .add(new THREE.Vector3(0, 1.9 + hFr.tangent.y * 3.0, 0));
-      camera.lookAt(lookTarget);
+        .addScaledVector(hFr.right, scenicSway);
+      _tmpDesiredCam.y += 5.2 + climbBoost + heroJumpY * 0.35;
+      camera.position.lerp(_tmpDesiredCam, camLerp);
+      _tmpLookTarget.copy(heroPos).addScaledVector(hFr.tangent, 11.0);
+      _tmpLookTarget.y += 1.9 + hFr.tangent.y * 3.0;
+      camera.lookAt(_tmpLookTarget);
     }
 
     // Opening 3D cutscene prop floating along the first winding curve!
     if (introT < 1 && introProp) {
-      introT += 0.0055;
+      introT += 0.0055 * dtScale;
       const p = Math.max(0, (introT - 0.1) / 0.9);
       const iFr = getRouteFrame(0.01 + p * 0.14);
       introProp.position.set(
@@ -1939,19 +2215,20 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
         iFr.pos.y + 1.8 + Math.abs(Math.sin(p * Math.PI * 8)) * 1.4,
         iFr.pos.z + iFr.right.z * Math.sin(p * Math.PI * 3) * 1.1
       );
-      introProp.rotation.y += 0.12;
+      introProp.rotation.y += 0.12 * dtScale;
       if (introT >= 1) introProp.visible = false;
     }
 
     // Growing 3D Rescue Squad following along the exact same winding, climbing 3D spline!
+    const sqLerp = lerpF(0.1);
     squad.forEach((m, idx) => {
       const sT = Math.max(0.001, heroT - (0.0085 + idx * 0.006));
       const sFr = getRouteFrame(sT);
       const sideX = idx % 2 === 0 ? -1.8 : 1.8;
       const wx = sFr.pos.x + sFr.right.x * sideX;
       const wz = sFr.pos.z + sFr.right.z * sideX;
-      m.position.x += (wx - m.position.x) * 0.1;
-      m.position.z += (wz - m.position.z) * 0.1;
+      m.position.x += (wx - m.position.x) * sqLerp;
+      m.position.z += (wz - m.position.z) * sqLerp;
       const cheering = now < squadCheerUntil || now < (m.userData.cheerUntil || 0);
       const hop = cheering ? Math.abs(Math.sin(now / 120 + idx)) * 1.15 : (moving ? Math.abs(Math.sin(walkPhase - idx)) * 0.35 : 0);
       m.position.y = sFr.pos.y + hop;
@@ -1959,44 +2236,52 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
 
     for (const c of starCoins3D) {
       if (c.got) continue;
-      c.mesh.rotation.y += 0.045;
+      c.mesh.rotation.y += 0.045 * dtScale;
       if (heroPos.distanceTo(c.mesh.position) < 3.1) {
         c.got = true;
         c.mesh.visible = false;
         profile.stars += 1;
         onSave();
         starsEl.textContent = `⭐ ${profile.stars}`;
-        spawn3DConfetti(c.mesh.position.x, c.mesh.position.y, c.mesh.position.z, 14);
+        spawn3DConfetti(c.mesh.position.x, c.mesh.position.y, c.mesh.position.z, activeTier === 0 ? 7 : 14);
         playSfx('count', state.settings.soundEnabled, { step: profile.stars % 10, themeId: q.realm });
       }
     }
 
-    clouds3D.forEach((cl, i) => {
-      cl.position.x += (i % 2 === 0 ? 0.015 : -0.012);
-    });
+    if (activeTier >= 1) {
+      clouds3D.forEach((cl, i) => {
+        if (cl.visible) cl.position.x += (i % 2 === 0 ? 0.015 : -0.012) * dtScale;
+      });
+    }
 
     ambientParticles.forEach((ap) => {
-      ap.mesh.position.y += ap.vy;
-      ap.mesh.position.x += Math.sin(now / 700 + ap.phase) * 0.012;
+      if (!ap.mesh.visible) return;
+      ap.mesh.position.y += ap.vy * dtScale;
+      ap.mesh.position.x += Math.sin(now / 700 + ap.phase) * 0.012 * dtScale;
       if (ap.mesh.position.y > ap.baseY + 10) ap.mesh.position.y = ap.baseY + 0.8;
       if (ap.mesh.position.y < ap.baseY + 0.5) ap.mesh.position.y = ap.baseY + 9.5;
     });
 
     // Animate water ripples & warm lantern glow halos!
-    const wTex = getAnimatedWaterNormalTex();
-    wTex.offset.x = (wTex.offset.x + 0.0022) % 1;
-    wTex.offset.y = (wTex.offset.y + 0.0011) % 1;
-    lampGlows.forEach((lg) => {
-      const pulse = 2.6 + Math.sin(now / 380 + lg.phase) * 0.32;
-      lg.sprite.scale.set(pulse, pulse, 1);
-    });
+    if (activeTier >= 1) {
+      const wTex = getAnimatedWaterNormalTex();
+      wTex.offset.x = (wTex.offset.x + 0.0022 * dtScale) % 1;
+      wTex.offset.y = (wTex.offset.y + 0.0011 * dtScale) % 1;
+      lampGlows.forEach((lg) => {
+        const pulse = 2.6 + Math.sin(now / 380 + lg.phase) * 0.32;
+        lg.sprite.scale.set(pulse, pulse, 1);
+      });
+    }
 
-    floatingIslands.forEach((fi) => {
-      fi.mesh.position.y = fi.baseY + Math.sin(now / 950 + fi.phase) * 0.85;
-      fi.mesh.rotation.y += 0.003;
-    });
+    if (activeTier === 2) {
+      floatingIslands.forEach((fi) => {
+        fi.mesh.position.y = fi.baseY + Math.sin(now / 950 + fi.phase) * 0.85;
+        fi.mesh.rotation.y += 0.003 * dtScale;
+      });
+    }
 
     skyFlyers.forEach((sf) => {
+      if (!sf.mesh.visible) return;
       const ang = now * sf.speed + sf.phase;
       const swoop = now < (sf.swoopUntil || 0) ? 2.4 : 0;
       sf.mesh.position.set(
@@ -2101,7 +2386,7 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     // Animate 3D Setpiece Clearing across all 6 mechanics!
     for (const ob of obstacles) {
       if (ob.cleared && ob.clearAnim < 1) {
-        ob.clearAnim = Math.min(1, ob.clearAnim + 0.025);
+        ob.clearAnim = Math.min(1, ob.clearAnim + 0.025 * dtScale);
         if (ob.kind === 'gate') {
           ob.leftPivot.rotation.y = -ob.clearAnim * (Math.PI * 0.62);
           ob.rightPivot.rotation.y = ob.clearAnim * (Math.PI * 0.62);
@@ -2118,7 +2403,7 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     }
 
     if (finaleMesh) {
-      finaleMesh.rotation.y += finaleOpened ? 0.08 : 0.025;
+      finaleMesh.rotation.y += (finaleOpened ? 0.08 : 0.025) * dtScale;
       finaleMesh.position.y = finalePos.y + 2.0 + Math.sin(now / 260) * 0.25;
     }
     partyGroups.forEach((pg, i) => {
@@ -2127,21 +2412,21 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     });
 
     if (tapRing && tapRing.material.opacity > 0.01) {
-      tapRing.material.opacity -= 0.03;
-      tapRing.scale.multiplyScalar(1.03);
+      tapRing.material.opacity -= 0.03 * dtScale;
+      tapRing.scale.multiplyScalar(1 + 0.03 * dtScale);
     }
 
     for (let i = confetti3D.length - 1; i >= 0; i--) {
       const c = confetti3D[i];
-      c.mesh.position.x += c.vx;
-      c.mesh.position.y += c.vy;
-      c.mesh.position.z += c.vz;
-      c.vy -= 0.012;
+      c.mesh.position.x += c.vx * dtScale;
+      c.mesh.position.y += c.vy * dtScale;
+      c.mesh.position.z += c.vz * dtScale;
+      c.vy -= 0.012 * dtScale;
       if (c.mesh.material) {
-        c.mesh.material.rotation = (c.mesh.material.rotation || 0) + c.rx;
+        c.mesh.material.rotation = (c.mesh.material.rotation || 0) + c.rx * dtScale;
         c.mesh.material.opacity = Math.max(0, Math.min(1, c.life * 1.4));
       }
-      c.life -= 0.016;
+      c.life -= 0.016 * dtScale;
       if (c.life <= 0 || c.mesh.position.y < -1) {
         scene.remove(c.mesh);
         if (c.mesh.material) c.mesh.material.dispose();

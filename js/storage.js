@@ -55,6 +55,7 @@ export function getDefaultState() {
     settings: {
       speechEnabled: true,
       soundEnabled: true,
+      lightweightMode: false,
       familyNames: {
         dad: FAMILY_CAST_DEFAULTS.dad.name,
         mom: FAMILY_CAST_DEFAULTS.mom.name,

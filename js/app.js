@@ -388,6 +388,7 @@ function renderHome() {
         <div class="star-badge">⭐ ${profile.stars}</div>
       </div>
       <div class="topbar-group">
+        <button class="icon-btn ${state.settings.lightweightMode ? 'perf-lite-active' : ''}" id="perf-toggle" title="Lightweight Graphics Mode">${state.settings.lightweightMode ? '🪶' : '✨'}</button>
         <button class="icon-btn" id="music-toggle" title="Toggle music">${state.settings.musicEnabled ? '🎵' : '🎶'}</button>
         <button class="icon-btn" id="sound-toggle" title="Toggle voice">${state.settings.speechEnabled ? '🔊' : '🔇'}</button>
         <button class="pill-btn parent-hold-btn" id="parent-btn" title="Hold for Parent Corner">
@@ -505,6 +506,13 @@ function renderHome() {
     playSfx('tap', state.settings.soundEnabled, { themeId: theme.id });
     view = 'welcome';
     render();
+  });
+
+  appEl.querySelector('#perf-toggle').addEventListener('click', () => {
+    state.settings.lightweightMode = !state.settings.lightweightMode;
+    saveState(state);
+    playSfx('tap', state.settings.soundEnabled, { themeId: theme.id });
+    renderHome();
   });
 
   appEl.querySelector('#music-toggle').addEventListener('click', () => {
