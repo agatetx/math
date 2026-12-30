@@ -424,23 +424,30 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
 
   function makeProblem(op) {
     const level = (profile.skills.addition && profile.skills.addition.level) || 1;
-    const cap = level <= 1 ? 8 : level === 2 ? 10 : 12;
+    const cap = level <= 1 ? 10 : level === 2 ? 12 : 15;
     if (op === 'sub') {
-      const a = 4 + Math.floor(Math.random() * Math.max(4, cap - 3));
-      const b = 1 + Math.floor(Math.random() * (a - 2));
+      const minA = level <= 1 ? 6 : level === 2 ? 8 : 10;
+      const maxA = level <= 1 ? 10 : level === 2 ? 13 : 15;
+      const a = minA + Math.floor(Math.random() * (maxA - minA + 1));
+      const maxB = Math.max(2, a - 2);
+      const b = 2 + Math.floor(Math.random() * (maxB - 1));
       const ans = a - b;
       const set = new Set([ans]);
       while (set.size < 4) {
         const d = Math.floor(Math.random() * 5) - 2;
-        set.add(Math.max(0, Math.min(20, ans + (d === 0 ? 2 : d))));
+        set.add(Math.max(1, Math.min(15, ans + (d === 0 ? 2 : d))));
       }
       return {
         a, b, op: '−', target: ans,
         keys: Array.from(set).sort(() => Math.random() - 0.5),
       };
     }
-    const a = 1 + Math.floor(Math.random() * Math.max(2, Math.floor(cap / 2)));
-    const b = 1 + Math.floor(Math.random() * Math.max(2, Math.min(4, cap - a)));
+    // Always at least 2 + 3 (sum >= 5, both operands >= 2) and harder!
+    const maxA = Math.min(7, cap - 3);
+    const a = 2 + Math.floor(Math.random() * Math.max(1, maxA - 1));
+    const minB = a === 2 ? 3 : 2;
+    const maxB = Math.max(minB, Math.min(8, cap - a));
+    const b = minB + Math.floor(Math.random() * (maxB - minB + 1));
     return { a, b, op: '+', target: a + b };
   }
 

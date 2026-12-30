@@ -38,8 +38,9 @@ export function generateQuestion(skillId, profile, familyNames) {
   if (skillId === 'addition') {
     let a, b;
     if (level === 1) {
-      a = randInt(1, 6);
-      b = randInt(1, Math.min(6, 10 - a));
+      a = randInt(2, 6);
+      const minB = a === 2 ? 3 : 2;
+      b = randInt(minB, Math.max(minB, Math.min(7, 11 - a)));
     } else if (level === 2) {
       a = randInt(3, 9);
       b = randInt(2, 15 - a);
@@ -82,8 +83,8 @@ export function generateQuestion(skillId, profile, familyNames) {
   if (skillId === 'subtraction') {
     let a, b;
     if (level === 1) {
-      a = randInt(3, 10);
-      b = randInt(1, Math.min(a - 1, 6));
+      a = randInt(5, 11);
+      b = randInt(2, Math.min(a - 2, 6));
     } else if (level === 2) {
       a = randInt(6, 15);
       b = randInt(2, Math.min(a - 1, 8));
@@ -118,8 +119,8 @@ export function generateQuestion(skillId, profile, familyNames) {
   if (skillId === 'missing_number') {
     let a, b, total;
     if (level === 1) {
-      total = randInt(4, 10);
-      a = randInt(1, total - 1);
+      total = randInt(5, 11);
+      a = randInt(2, total - 2);
       b = total - a;
       return {
         skillId,
