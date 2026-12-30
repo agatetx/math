@@ -3685,6 +3685,166 @@ html, body {
   border-color: #38bdf8 !important;
 }
 
+/* === v86 OCCASIONAL SURPRISE FAMILY & DOG VISITORS ON WELCOME & HOME SCREENS === */
+.family-visitor-stage {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 14;
+  overflow: hidden;
+}
+
+.family-visitor {
+  position: fixed;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.35s ease, opacity 0.45s ease;
+}
+
+.visitor-sparkle {
+  position: absolute;
+  top: -12px;
+  right: 8px;
+  font-size: 1.55rem;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.25));
+  animation: visitorSparkleFloat 1.5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes visitorSparkleFloat {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-7px) scale(1.18); }
+}
+
+/* Full-body family cutouts peeking happily from the bottom-left or bottom-right corner */
+.visitor-cutout {
+  bottom: -6px;
+  width: clamp(112px, 16vw, 158px);
+}
+
+.visitor-cutout.peek-left {
+  left: clamp(6px, 2vw, 24px);
+  animation: visitorPeekIn 0.65s cubic-bezier(0.22, 1.25, 0.36, 1) forwards, visitorWaveBob 2.2s ease-in-out 0.65s infinite;
+}
+
+.visitor-cutout.peek-right {
+  right: clamp(6px, 2vw, 24px);
+  animation: visitorPeekIn 0.65s cubic-bezier(0.22, 1.25, 0.36, 1) forwards, visitorWaveBob 2.2s ease-in-out 0.65s infinite;
+}
+
+.visitor-cutout-img {
+  width: 100%;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 10px 18px rgba(15, 23, 42, 0.28));
+}
+
+/* Extended family circular storybook medallions peeking from the corners */
+.visitor-medallion {
+  bottom: 18px;
+  width: clamp(92px, 13vw, 122px);
+  height: clamp(92px, 13vw, 122px);
+}
+
+.visitor-medallion.peek-left {
+  left: clamp(12px, 2.5vw, 28px);
+  animation: visitorPeekIn 0.65s cubic-bezier(0.22, 1.25, 0.36, 1) forwards, visitorWaveBob 2.2s ease-in-out 0.65s infinite;
+}
+
+.visitor-medallion.peek-right {
+  right: clamp(12px, 2.5vw, 28px);
+  animation: visitorPeekIn 0.65s cubic-bezier(0.22, 1.25, 0.36, 1) forwards, visitorWaveBob 2.2s ease-in-out 0.65s infinite;
+}
+
+.visitor-medallion-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 15%;
+  border-radius: 50%;
+  border: 5px solid #ffffff;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.28), 0 0 0 4px rgba(251, 191, 36, 0.55);
+  background: #fef3c7;
+  display: block;
+}
+
+@keyframes visitorPeekIn {
+  0% { transform: translateY(125%) scale(0.85); opacity: 0; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+@keyframes visitorWaveBob {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-9px) rotate(2.5deg); }
+}
+
+.visitor-leaving {
+  animation: none !important;
+  transform: translateY(130%) scale(0.88) !important;
+  opacity: 0 !important;
+}
+
+/* Dogs playfully bouncing & trotting across the bottom meadow! */
+.visitor-dog {
+  bottom: 10px;
+  width: clamp(92px, 13vw, 128px);
+}
+
+.visitor-dog-img {
+  width: 100%;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 8px 14px rgba(15, 23, 42, 0.26));
+  animation: dogTrotBounce 0.48s ease-in-out infinite;
+}
+
+.visitor-dog.trot-ltr {
+  left: -150px;
+  animation: dogRunLTR 9.2s linear forwards;
+}
+
+.visitor-dog.trot-rtl {
+  left: -150px;
+  animation: dogRunRTL 9.2s linear forwards;
+}
+
+.visitor-dog.trot-rtl .visitor-dog-img {
+  animation: dogTrotBounceFlip 0.48s ease-in-out infinite;
+}
+
+@keyframes dogRunLTR {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(calc(100vw + 300px)); }
+}
+
+@keyframes dogRunRTL {
+  0% { transform: translateX(calc(100vw + 300px)); }
+  100% { transform: translateX(0); }
+}
+
+@keyframes dogTrotBounce {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-13px) rotate(3deg); }
+}
+
+@keyframes dogTrotBounceFlip {
+  0%, 100% { transform: scaleX(-1) translateY(0) rotate(-3deg); }
+  50% { transform: scaleX(-1) translateY(-13px) rotate(3deg); }
+}
+
+.visitor-cheering img {
+  animation: visitorJoyHop 0.45s cubic-bezier(0.22, 1.4, 0.36, 1) 2 !important;
+}
+
+@keyframes visitorJoyHop {
+  0%, 100% { transform: translateY(0) scale(1); }
+  45% { transform: translateY(-24px) scale(1.14); }
+}
+
 .q3-chapter-banner {
   position: fixed;
   top: 76px;

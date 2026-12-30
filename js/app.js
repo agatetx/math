@@ -63,6 +63,129 @@ function triggerConfetti(emojis = ['⭐', '💖', '🎉', '✨', '🌈']) {
   }, 2600);
 }
 
+let familyVisitorTimer = null;
+let familyVisitorRemoveTimer = null;
+let familyVisitorDeck = [];
+
+function stopFamilyVisitors() {
+  clearTimeout(familyVisitorTimer);
+  clearTimeout(familyVisitorRemoveTimer);
+  familyVisitorTimer = null;
+  familyVisitorRemoveTimer = null;
+}
+
+function getFamilyVisitorCast() {
+  const fn = state.settings.familyNames || {};
+  return [
+    // Full-body cutouts (peek & wave from corners)
+    { id: 'mom', kind: 'cutout', name: fn.mom || 'Mom', img: 'assets/img/fullbody_mom.png', cheerImg: 'assets/img/cutout_family_mom_cheer.png', clip: 'fam_mom', badge: '💖' },
+    { id: 'dad', kind: 'cutout', name: fn.dad || 'Dad', img: 'assets/img/fullbody_dad.png', cheerImg: 'assets/img/cutout_family_dad_cheer.png', clip: 'fam_dad', badge: '⭐' },
+    { id: 'helen', kind: 'cutout', name: 'Grandma Helen', img: 'assets/img/fullbody_helen.png?v=78', cheerImg: 'assets/img/cutout_family_helen_clap.png?v=78', clip: 'fam_helen', badge: '💐' },
+    { id: 'sasha1', kind: 'cutout', name: 'Grandpa Sasha', img: 'assets/img/fullbody_sasha1.png', cheerImg: 'assets/img/cutout_family_sasha1_cheer.png', clip: 'fam_sasha1', badge: '🌟' },
+    // All 4 family dogs (trot playfully across the bottom meadow!)
+    { id: 'tsocha', kind: 'dog', name: fn.dog1 || 'Tsocha', img: 'assets/img/cutout_family_dog_tsocha.png', cheerImg: 'assets/img/cutout_family_tsocha_jump.png', clip: 'greet_dog', animal: 'dog1', badge: '🐾' },
+    { id: 'billi', kind: 'dog', name: 'Billi', img: 'assets/img/cutout_family_billi.png', cheerImg: 'assets/img/cutout_family_billi_party.png', clip: 'greet_dog', animal: 'dog2', badge: '🐾' },
+    { id: 'chaser', kind: 'dog', name: 'Chaser', img: 'assets/img/cutout_family_chaser.png', cheerImg: 'assets/img/cutout_family_chaser_jump.png', clip: 'greet_dog', animal: 'dog1', badge: '🐾' },
+    { id: 'lusi', kind: 'dog', name: 'Lusi', img: 'assets/img/cutout_family_lusi.png', cheerImg: 'assets/img/cutout_family_lusi_party.png', clip: 'greet_dog', animal: 'dog3', badge: '🐾' },
+    // Extended family storybook medallions (peek & wave from corners)
+    { id: 'rita', kind: 'medallion', name: 'Grandma Rita', img: 'assets/img/family_rita.png', cheerImg: 'assets/img/family_rita_heart.png', clip: 'fam_rita', badge: '💗' },
+    { id: 'sasha2', kind: 'medallion', name: 'Saba Sasha', img: 'assets/img/family_sasha2.png', cheerImg: 'assets/img/family_sasha2_clap.png', clip: 'fam_sasha2', badge: '👏' },
+    { id: 'anat', kind: 'medallion', name: 'Aunt Anat', img: 'assets/img/family_anat.png', cheerImg: 'assets/img/family_anat_cheer.png', clip: 'fam_anat', badge: '✨' },
+    { id: 'masha', kind: 'medallion', name: 'Aunt Masha', img: 'assets/img/family_masha.png', cheerImg: 'assets/img/family_masha_cheer.png', clip: 'fam_masha', badge: '🌸' },
+    { id: 'avi', kind: 'medallion', name: 'Uncle Avi', img: 'assets/img/family_avi.png', cheerImg: 'assets/img/family_avi_cheer.png', clip: 'fam_avi', badge: '🎉' },
+    { id: 'lian', kind: 'medallion', name: 'Lian', img: 'assets/img/family_lian.png', cheerImg: 'assets/img/family_lian_cheer.png', clip: 'fam_lian', badge: '🌈' },
+    { id: 'danik', kind: 'medallion', name: 'Danik', img: 'assets/img/family_danik.png', cheerImg: 'assets/img/family_danik_cheer.png', clip: 'fam_danik', badge: '⭐' },
+  ];
+}
+
+function nextFamilyVisitor() {
+  if (!familyVisitorDeck.length) {
+    familyVisitorDeck = getFamilyVisitorCast().sort(() => Math.random() - 0.5);
+  }
+  return familyVisitorDeck.pop();
+}
+
+function startFamilyVisitors(expectedView) {
+  stopFamilyVisitors();
+  const stage = appEl.querySelector('#family-visitor-stage');
+  if (!stage) return;
+
+  const spawnOne = () => {
+    if (view !== expectedView || !document.body.contains(stage)) return;
+    stage.innerHTML = '';
+    const v = nextFamilyVisitor();
+    const fromLeft = Math.random() < 0.5;
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.setAttribute('aria-label', v.name);
+    el.title = v.name;
+
+    if (v.kind === 'dog') {
+      el.className = `family-visitor visitor-dog ${fromLeft ? 'trot-ltr' : 'trot-rtl'}`;
+      el.innerHTML = `
+        <span class="visitor-sparkle">${v.badge}</span>
+        <img class="visitor-dog-img" src="${v.img}" alt="${v.name}" draggable="false" />
+      `;
+    } else if (v.kind === 'cutout') {
+      el.className = `family-visitor visitor-cutout ${fromLeft ? 'peek-left' : 'peek-right'}`;
+      el.innerHTML = `
+        <span class="visitor-sparkle">${v.badge}</span>
+        <img class="visitor-cutout-img" src="${v.img}" alt="${v.name}" draggable="false" />
+      `;
+    } else {
+      el.className = `family-visitor visitor-medallion ${fromLeft ? 'peek-left' : 'peek-right'}`;
+      el.innerHTML = `
+        <span class="visitor-sparkle">${v.badge}</span>
+        <img class="visitor-medallion-img" src="${v.img}" alt="${v.name}" draggable="false" />
+      `;
+    }
+
+    let stayMs = v.kind === 'dog' ? 9200 : 6200;
+    let cheered = false;
+    el.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const imgEl = el.querySelector('img');
+      if (imgEl && v.cheerImg) imgEl.src = v.cheerImg;
+      el.classList.remove('visitor-cheering');
+      void el.offsetWidth;
+      el.classList.add('visitor-cheering');
+      if (v.animal) {
+        playAnimalSound(v.animal, state.settings.soundEnabled);
+        triggerConfetti(['🐾', '💖', '⭐', '✨']);
+      } else {
+        playSfx('sticker', state.settings.soundEnabled);
+        triggerConfetti(['💖', '⭐', '✨', '🌈']);
+      }
+      speak('', { enabled: state.settings.speechEnabled, clipId: v.clip });
+      if (!cheered && v.kind !== 'dog') {
+        cheered = true;
+        clearTimeout(familyVisitorRemoveTimer);
+        familyVisitorRemoveTimer = setTimeout(finishVisitor, 2600);
+      }
+    });
+
+    stage.appendChild(el);
+
+    const finishVisitor = () => {
+      if (view !== expectedView || !document.body.contains(stage)) return;
+      if (v.kind !== 'dog') {
+        el.classList.add('visitor-leaving');
+        setTimeout(() => { if (el.parentNode) el.remove(); }, 550);
+      } else if (el.parentNode) {
+        el.remove();
+      }
+      // Occasional surprise cadence: next visitor arrives in 6.5–11 seconds
+      const nextDelay = 6500 + Math.floor(Math.random() * 4500);
+      familyVisitorTimer = setTimeout(spawnOne, nextDelay);
+    };
+
+    familyVisitorRemoveTimer = setTimeout(finishVisitor, stayMs);
+  };
+
+  // First friendly family/dog visitor peeks in shortly after opening the screen!
+  familyVisitorTimer = setTimeout(spawnOne, 2200);
+}
+
 let cameoTimer = null;
 function showFamilyCameo(text) {
   const fn = state.settings.familyNames;
@@ -195,14 +318,15 @@ function renderWelcome() {
           .join('')}
       </div>
       <div class="family-strip family-strip-notext">
-        <div class="family-chip family-photo-only" data-greet="Hi! Mom loves you!" title="${fn.mom}"><img src="assets/img/family_mom.png" alt="${fn.mom}" /></div>
-        <div class="family-chip family-photo-only" data-greet="Hey! Dad is cheering for you!" title="${fn.dad}"><img src="assets/img/family_dad.png" alt="${fn.dad}" /></div>
-        <div class="family-chip family-photo-only" data-animal="dog1" data-greet="Woof woof from Tsocha!" title="${fn.dog1}"><img src="assets/img/family_dog_tsocha.png" alt="${fn.dog1}" /></div>
-        <div class="family-chip family-photo-only" data-animal="dog2" data-greet="Arf arf from Billi!" title="Billi"><img src="assets/img/family_billi.png" alt="Billi" /></div>
-        <div class="family-chip family-photo-only" data-animal="dog1" data-greet="Bark bark from Chaser!" title="Chaser"><img src="assets/img/family_chaser.png" alt="Chaser" /></div>
-        <div class="family-chip family-photo-only" data-animal="dog3" data-greet="Woof! Fluffy Lusi is ready!" title="Lusi"><img src="assets/img/family_lusi.png" alt="Lusi" /></div>
+        <div class="family-chip family-photo-only" data-clip="fam_mom" data-greet="Hi! Mom loves you!" title="${fn.mom}"><img src="assets/img/family_mom.png" alt="${fn.mom}" /></div>
+        <div class="family-chip family-photo-only" data-clip="fam_dad" data-greet="Hey! Dad is cheering for you!" title="${fn.dad}"><img src="assets/img/family_dad.png" alt="${fn.dad}" /></div>
+        <div class="family-chip family-photo-only" data-clip="greet_dog" data-animal="dog1" data-greet="Woof woof from Tsocha!" title="${fn.dog1}"><img src="assets/img/family_dog_tsocha.png" alt="${fn.dog1}" /></div>
+        <div class="family-chip family-photo-only" data-clip="greet_dog" data-animal="dog2" data-greet="Arf arf from Billi!" title="Billi"><img src="assets/img/family_billi.png" alt="Billi" /></div>
+        <div class="family-chip family-photo-only" data-clip="greet_dog" data-animal="dog1" data-greet="Bark bark from Chaser!" title="Chaser"><img src="assets/img/family_chaser.png" alt="Chaser" /></div>
+        <div class="family-chip family-photo-only" data-clip="greet_dog" data-animal="dog3" data-greet="Woof! Fluffy Lusi is ready!" title="Lusi"><img src="assets/img/family_lusi.png" alt="Lusi" /></div>
       </div>
     </main>
+    <div id="family-visitor-stage" class="family-visitor-stage" aria-live="off"></div>
   `;
 
   appEl.querySelectorAll('.profile-card').forEach((card) => {
@@ -232,11 +356,17 @@ function renderWelcome() {
         playSfx('sticker', state.settings.soundEnabled);
       }
       triggerConfetti(['💖', '⭐', '✨']);
-      speak(chip.getAttribute('data-greet'), { enabled: state.settings.speechEnabled, character: 'unicorn' });
+      const clipId = chip.getAttribute('data-clip');
+      if (clipId) {
+        speak('', { enabled: state.settings.speechEnabled, clipId });
+      } else {
+        speak(chip.getAttribute('data-greet'), { enabled: state.settings.speechEnabled, character: 'unicorn' });
+      }
     });
   });
 
   wireParentHoldButton(appEl.querySelector('#parent-btn'));
+  startFamilyVisitors('welcome');
 }
 
 function renderSkyFlyers(theme) {
@@ -450,9 +580,11 @@ function renderHome() {
         </div>
       </div>
     </main>
+    <div id="family-visitor-stage" class="family-visitor-stage" aria-live="off"></div>
   `;
 
   setTouchFxTheme(theme.id);
+  startFamilyVisitors('home');
 
   const mascotImg = appEl.querySelector('#mascot-tap');
   mascotImg.addEventListener('click', () => {
@@ -936,6 +1068,7 @@ function handleAnswer(choice, btn, gameCard) {
 }
 
 function render() {
+  stopFamilyVisitors();
   if (view === 'welcome') {
     renderWelcome();
   } else if (view === 'home') {

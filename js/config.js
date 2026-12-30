@@ -1,4 +1,4 @@
-export const APP_VERSION = 'v85';
+export const APP_VERSION = 'v86';
 
 export const THEMES = {
   unicorn: {
