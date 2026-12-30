@@ -1,117 +1,287 @@
-// v65 FULL 3D WEBGL ADVENTURE QUEST POWERED BY THREE.JS!
-// True 3D perspective world with smooth 3D chase camera, real-time sunlight & shadows,
-// 3D trees, mushrooms, palms, volcano, rainbow arch, towering 3D Unicorn Castle, flowing 3D river with Baby Shark,
-// 3D bridge building, 3D hinged castle gate, 3D Super Jump star arcs, and full-body standing characters!
+// v70 — 10 COMPLETELY SEPARATE 3D FAIRYTALE QUESTS POWERED BY THREE.JS!
+// Each quest has its own distinct 3D world atmosphere, lighting, road, custom 3D scenery props,
+// unique 3-stage interactive setpiece sequence (from 6 modular 3D mechanics), custom 3D finale prop,
+// starring cast, fairytale Narrator story, and visual 10-Quest Storybook Picker!
 
 import * as THREE from './lib/three.module.min.js';
 import { THEMES } from './config.js';
 import { playSfx, speak, stopSpeaking, playAnimalSound } from './audio.js';
 
-const QUEST_3D = {
-  unicorn: {
-    id: 'unicorn',
-    icon: '👑',
-    skyHex: 0xcbe8ff,
-    fogHex: 0xe6dcff,
-    grassHex: 0x6ee7b7,
-    hillHex: 0x86efac,
-    roadHex: 0xfce7f3,
-    curbHex: 0xf472b6,
-    heroIdle: 'assets/img/unicorn_mascot.png',
-    heroHappy: 'assets/img/unicorn_happy.png',
-    guestImg: 'assets/img/mascot_dragon.png',
-    skyPano: 'assets/img/world_pano_unicorn.jpg',
-    groundTex: 'assets/img/tex_meadow_uni.jpg',
-    heroAnimal: 'unicorn',
-    stoneEmoji: '💎',
-    treatEmoji: '🧁',
-    lockEmoji: '🔒',
-    openLockEmoji: '🔓',
-    introClip: 'narr_uni_intro',
-    finaleClip: 'narr_uni_finale',
-    afterClips: ['narr_uni_after_1', 'narr_uni_after_2', 'narr_uni_after_3'],
+const QUESTS_10 = [
+  // ==================== UNICORN CASTLE REALM (q1..q5) ====================
+  {
+    id: 'q1', realm: 'unicorn', icon: '👑',
+    cardBg: 'linear-gradient(135deg, #fda4af, #fbbf24)',
+    starImg: 'assets/img/unicorn_mascot.png',
+    heroIdle: 'assets/img/unicorn_mascot.png', heroHappy: 'assets/img/unicorn_happy.png', heroAnimal: 'unicorn',
+    skyPano: 'assets/img/world_pano_unicorn.jpg', groundTex: 'assets/img/tex_meadow_uni.jpg',
+    skyTint: 0xffe4e6, fogHex: 0xfde2e4, sunHex: 0xfff1c9,
+    grassTint: 0xbef264, hillHex: 0x86efac, roadHex: 0xf5e1ff, curbHex: 0xf59e0b, lanternHex: 0xfef08a,
+    propStyle: 'dawn_arches', finaleKind: 'crown',
+    stages: [
+      { kind: 'bridge', op: 'add', icon: '🌟', subIcon: '✨', colorHex: 0xfbbf24, riverHex: 0x38bdf8 },
+      { kind: 'gate', op: 'sub', icon: '🔒', subIcon: '☀️', colorHex: 0xec4899 },
+      { kind: 'tower_stairs', op: 'add', icon: '⭐', subIcon: '✨', colorHex: 0xfacc15 },
+    ],
     npcs: [
-      { z: -15, x: 2.3, img: 'assets/img/mascot_pikachu.png', clip: 'story_clue_uni', animal: 'unicorn', h: 2.1, joins: false },
-      { z: -25, x: -2.4, img: 'assets/img/mascot_skye.png', clip: 'fam_skye', animal: 'dog1', h: 2.1, joins: true },
-      { z: -34, x: -2.5, img: 'assets/img/fullbody_mom.png', clip: 'story_uni_ch1_talk', animal: 'dog1', h: 3.6, joins: false },
-      { z: -66, x: -2.4, img: 'assets/img/mascot_chase.png', clip: 'story_mid_uni', animal: 'dog2', h: 2.2, joins: true },
-      { z: -76, x: 2.5, img: 'assets/img/fullbody_dad.png', clip: 'story_uni_ch2_talk', animal: 'dog2', h: 3.8, joins: false },
-      { z: -114, x: -2.5, img: 'assets/img/fullbody_helen.png', clip: 'story_uni_ch3_talk', animal: 'dog3', h: 3.5, joins: false },
+      { z: -15, x: 2.3, img: 'assets/img/fullbody_mom.png', clip: 'fam_mom', animal: 'unicorn', h: 3.5, joins: false },
+      { z: -26, x: -2.4, img: 'assets/img/mascot_skye.png', clip: 'fam_skye', animal: 'dog1', h: 2.1, joins: true },
+      { z: -66, x: 2.4, img: 'assets/img/fullbody_dad.png', clip: 'fam_dad', animal: 'unicorn', h: 3.7, joins: false },
+    ],
+    rescues: [
+      { img: 'assets/img/cutout_family_dog_tsocha.png', clip: 'greet_dog', animal: 'dog1', item: '🌟', h: 1.9 },
+      { img: 'assets/img/cutout_family_billi.png', clip: 'greet_dog', animal: 'dog2', item: '🔑', h: 1.9 },
+      { img: 'assets/img/fullbody_mom.png', clip: 'fam_mom', animal: 'unicorn', item: '👑', h: 3.5 },
+    ],
+  },
+  {
+    id: 'q2', realm: 'unicorn', icon: '🍭',
+    cardBg: 'linear-gradient(135deg, #38bdf8, #f472b6)',
+    starImg: 'assets/img/mascot_skye.png',
+    heroIdle: 'assets/img/unicorn_mascot.png', heroHappy: 'assets/img/unicorn_happy.png', heroAnimal: 'unicorn',
+    skyPano: 'assets/img/world_pano_unicorn.jpg', groundTex: 'assets/img/tex_meadow_uni.jpg',
+    skyTint: 0xe0f2fe, fogHex: 0xfce7f3, sunHex: 0xffffff,
+    grassTint: 0xf9a8d4, hillHex: 0x93c5fd, roadHex: 0xfff1f2, curbHex: 0xec4899, lanternHex: 0xf472b6,
+    propStyle: 'lollipops', finaleKind: 'cake',
+    stages: [
+      { kind: 'magic_cauldron', op: 'add', icon: '🌈', subIcon: '✨', colorHex: 0x38bdf8 },
+      { kind: 'clear_blocker', op: 'sub', icon: '🍡', subIcon: '💨', colorHex: 0xf9a8d4, blockerShape: 'marshmallow' },
+      { kind: 'bridge', op: 'add', icon: '☁️', subIcon: '✨', colorHex: 0xf472b6, riverHex: 0xa5f3fc },
+    ],
+    npcs: [
+      { z: -15, x: -2.3, img: 'assets/img/cutout_family_dog_tsocha.png', clip: 'greet_dog', animal: 'dog1', h: 1.9, joins: true },
+      { z: -28, x: 2.4, img: 'assets/img/fullbody_helen.png', clip: 'fam_helen', animal: 'unicorn', h: 3.4, joins: false },
+      { z: -66, x: -2.3, img: 'assets/img/mascot_pikachu.png', clip: 'fam_pikachu', animal: 'unicorn', h: 2.1, joins: true },
+    ],
+    rescues: [
+      { img: 'assets/img/mascot_skye.png', clip: 'fam_skye', animal: 'dog1', item: '🌈', h: 2.1 },
+      { img: 'assets/img/cutout_family_billi.png', clip: 'greet_dog', animal: 'dog2', item: '🍭', h: 1.9 },
+      { img: 'assets/img/fullbody_helen.png', clip: 'fam_helen', animal: 'unicorn', item: '🎂', h: 3.4 },
+    ],
+  },
+  {
+    id: 'q3', realm: 'unicorn', icon: '🦴',
+    cardBg: 'linear-gradient(135deg, #fde047, #4ade80)',
+    starImg: 'assets/img/cutout_family_dog_tsocha.png',
+    heroIdle: 'assets/img/unicorn_mascot.png', heroHappy: 'assets/img/unicorn_happy.png', heroAnimal: 'dog1',
+    skyPano: 'assets/img/world_pano_unicorn.jpg', groundTex: 'assets/img/tex_meadow_uni.jpg',
+    skyTint: 0xfef9c3, fogHex: 0xecfccb, sunHex: 0xfef08a,
+    grassTint: 0x86efac, hillHex: 0x4ade80, roadHex: 0xfde68a, curbHex: 0xb45309, lanternHex: 0xfacc15,
+    propStyle: 'sunflowers', finaleKind: 'bone',
+    stages: [
+      { kind: 'feed_friend', op: 'add', icon: '🦴', subIcon: '❤️', colorHex: 0xf59e0b, friendImg: 'assets/img/cutout_family_dog_tsocha.png' },
+      { kind: 'clear_blocker', op: 'sub', icon: '🐿️', subIcon: '💨', colorHex: 0xd97706, blockerShape: 'sprite' },
+      { kind: 'magic_cauldron', op: 'add', icon: '🥕', subIcon: '❤️', colorHex: 0xf97316 },
+    ],
+    npcs: [
+      { z: -15, x: 2.3, img: 'assets/img/cutout_family_chaser.png', clip: 'greet_dog', animal: 'dog1', h: 1.9, joins: true },
+      { z: -28, x: -2.3, img: 'assets/img/cutout_family_lusi.png', clip: 'greet_dog', animal: 'dog2', h: 1.9, joins: true },
+      { z: -66, x: 2.4, img: 'assets/img/fullbody_mom.png', clip: 'fam_mom', animal: 'unicorn', h: 3.5, joins: false },
+    ],
+    rescues: [
+      { img: 'assets/img/cutout_family_tsocha_jump.png', clip: 'greet_dog', animal: 'dog1', item: '🦴', h: 1.9 },
+      { img: 'assets/img/cutout_family_billi.png', clip: 'greet_dog', animal: 'dog2', item: '🍓', h: 1.9 },
+      { img: 'assets/img/cutout_family_billi_party.png', clip: 'greet_dog', animal: 'dog3', item: '🎁', h: 1.9 },
+    ],
+  },
+  {
+    id: 'q4', realm: 'unicorn', icon: '🌙',
+    cardBg: 'linear-gradient(135deg, #312e81, #7c3aed)',
+    starImg: 'assets/img/fullbody_sasha1.png',
+    heroIdle: 'assets/img/unicorn_mascot.png', heroHappy: 'assets/img/unicorn_happy.png', heroAnimal: 'unicorn',
+    skyPano: 'assets/img/world_pano_unicorn.jpg', groundTex: 'assets/img/tex_meadow_uni.jpg',
+    skyTint: 0x312e81, fogHex: 0x1e1b4b, sunHex: 0xc4b5fd,
+    grassTint: 0x4c1d95, hillHex: 0x3730a3, roadHex: 0xe0e7ff, curbHex: 0x818cf8, lanternHex: 0xfef08a,
+    propStyle: 'moon_lanterns', finaleKind: 'moon',
+    stages: [
+      { kind: 'tower_stairs', op: 'add', icon: '💫', subIcon: '✨', colorHex: 0xfde047 },
+      { kind: 'feed_friend', op: 'add', icon: '🫐', subIcon: '✨', colorHex: 0x818cf8, friendImg: 'assets/img/mascot_dragon.png' },
+      { kind: 'clear_blocker', op: 'sub', icon: '☁️', subIcon: '✨', colorHex: 0xc4b5fd, blockerShape: 'cloud' },
+    ],
+    npcs: [
+      { z: -15, x: -2.4, img: 'assets/img/fullbody_sasha1.png', clip: 'fam_sasha1', animal: 'unicorn', h: 3.6, joins: false },
+      { z: -28, x: 2.3, img: 'assets/img/mascot_pikachu.png', clip: 'fam_pikachu', animal: 'unicorn', h: 2.1, joins: true },
+      { z: -66, x: -2.3, img: 'assets/img/mascot_skye.png', clip: 'fam_skye', animal: 'dog1', h: 2.1, joins: true },
+    ],
+    rescues: [
+      { img: 'assets/img/cutout_family_dog_tsocha.png', clip: 'greet_dog', animal: 'dog1', item: '💫', h: 1.9 },
+      { img: 'assets/img/cutout_family_billi.png', clip: 'fam_sasha1', animal: 'dog2', item: '🫐', h: 1.9 },
+      { img: 'assets/img/fullbody_sasha1.png', clip: 'fam_sasha1', animal: 'unicorn', item: '🌙', h: 3.6 },
+    ],
+  },
+  {
+    id: 'q5', realm: 'unicorn', icon: '🎵',
+    cardBg: 'linear-gradient(135deg, #6d28d9, #14b8a6)',
+    starImg: 'assets/img/fullbody_helen.png',
+    heroIdle: 'assets/img/unicorn_mascot.png', heroHappy: 'assets/img/unicorn_happy.png', heroAnimal: 'unicorn',
+    skyPano: 'assets/img/world_pano_unicorn.jpg', groundTex: 'assets/img/tex_meadow_uni.jpg',
+    skyTint: 0x5b21b6, fogHex: 0x4c1d95, sunHex: 0x5eead4,
+    grassTint: 0x2dd4bf, hillHex: 0x7c3aed, roadHex: 0xccfbf1, curbHex: 0x14b8a6, lanternHex: 0x5eead4,
+    propStyle: 'crystal_spires', finaleKind: 'crystal',
+    stages: [
+      { kind: 'magic_cauldron', op: 'add', icon: '💎', subIcon: '🎶', colorHex: 0x2dd4bf },
+      { kind: 'bridge', op: 'add', icon: '🎵', subIcon: '🎶', colorHex: 0xc084fc, riverHex: 0x2dd4bf },
+      { kind: 'gate', op: 'sub', icon: '🔔', subIcon: '🎶', colorHex: 0xa855f7 },
+    ],
+    npcs: [
+      { z: -15, x: 2.3, img: 'assets/img/fullbody_mom.png', clip: 'fam_mom', animal: 'unicorn', h: 3.5, joins: false },
+      { z: -28, x: -2.4, img: 'assets/img/fullbody_helen.png', clip: 'fam_helen', animal: 'unicorn', h: 3.4, joins: false },
+      { z: -66, x: 2.3, img: 'assets/img/mascot_chase.png', clip: 'fam_chase', animal: 'dog2', h: 2.2, joins: true },
     ],
     rescues: [
       { img: 'assets/img/cutout_family_dog_tsocha.png', clip: 'greet_dog', animal: 'dog1', item: '💎', h: 1.9 },
-      { img: 'assets/img/cutout_family_billi.png', clip: 'fam_dad', animal: 'dog2', item: '🪄', h: 1.9 },
-      { img: 'assets/img/fullbody_mom.png', clip: 'fam_mom', animal: 'dog3', item: '🔑', h: 3.5 },
+      { img: 'assets/img/cutout_family_billi.png', clip: 'greet_dog', animal: 'dog2', item: '🎵', h: 1.9 },
+      { img: 'assets/img/fullbody_helen.png', clip: 'fam_helen', animal: 'unicorn', item: '🔮', h: 3.4 },
     ],
   },
-  dino: {
-    id: 'dino',
-    icon: '🥚',
-    skyHex: 0x9be7ff,
-    fogHex: 0xd8f8e1,
-    grassHex: 0x4ade80,
-    hillHex: 0x22c55e,
-    roadHex: 0xfef3c7,
-    curbHex: 0xd97706,
-    heroIdle: 'assets/img/trex_mascot.png',
-    heroHappy: 'assets/img/trex_happy.png',
-    guestImg: 'assets/img/trice_mascot.png',
-    skyPano: 'assets/img/world_pano_dino.jpg',
-    groundTex: 'assets/img/tex_meadow_dino.jpg',
-    heroAnimal: 'dino',
-    stoneEmoji: '🪨',
-    treatEmoji: '🍓',
-    lockEmoji: '💎',
-    openLockEmoji: '💨',
-    introClip: 'narr_dino_intro',
-    finaleClip: 'narr_dino_finale',
-    afterClips: ['narr_dino_after_1', 'narr_dino_after_2', 'narr_dino_after_3'],
+
+  // ==================== DINO VALLEY REALM (q6..q10) ====================
+  {
+    id: 'q6', realm: 'dino', icon: '🥚',
+    cardBg: 'linear-gradient(135deg, #22c55e, #eab308)',
+    starImg: 'assets/img/trex_mascot.png',
+    heroIdle: 'assets/img/trex_mascot.png', heroHappy: 'assets/img/trex_happy.png', heroAnimal: 'dino',
+    skyPano: 'assets/img/world_pano_dino.jpg', groundTex: 'assets/img/tex_meadow_dino.jpg',
+    skyTint: 0xd9f99d, fogHex: 0xdcfce7, sunHex: 0xfef3c7,
+    grassTint: 0x86efac, hillHex: 0x16a34a, roadHex: 0xfef3c7, curbHex: 0xd97706, lanternHex: 0xfde047,
+    propStyle: 'jungle_ferns', finaleKind: 'egg',
+    stages: [
+      { kind: 'clear_blocker', op: 'sub', icon: '🌿', subIcon: '💨', colorHex: 0x16a34a, blockerShape: 'vine' },
+      { kind: 'bridge', op: 'add', icon: '🪵', subIcon: '✨', colorHex: 0xd97706, riverHex: 0xf59e0b },
+      { kind: 'feed_friend', op: 'add', icon: '🍍', subIcon: '❤️', colorHex: 0xeab308, friendImg: 'assets/img/trice_mascot.png' },
+    ],
     npcs: [
-      { z: -15, x: 2.3, img: 'assets/img/mascot_pikachu.png', clip: 'story_clue_dino', animal: 'dino', h: 2.1, joins: false },
-      { z: -25, x: -2.4, img: 'assets/img/mascot_chase.png', clip: 'fam_chase', animal: 'dog1', h: 2.2, joins: true },
-      { z: -34, x: -2.5, img: 'assets/img/fullbody_dad.png', clip: 'story_dino_ch1_talk', animal: 'dog1', h: 3.8, joins: false },
-      { z: -66, x: -2.4, img: 'assets/img/mascot_skye.png', clip: 'story_mid_dino', animal: 'dog2', h: 2.1, joins: true },
-      { z: -76, x: 2.5, img: 'assets/img/fullbody_mom.png', clip: 'story_dino_ch2_talk', animal: 'dino_rumble', h: 3.6, joins: false },
-      { z: -114, x: -2.5, img: 'assets/img/fullbody_sasha1.png', clip: 'story_dino_ch3_talk', animal: 'dog2', h: 3.7, joins: false },
+      { z: -15, x: 2.4, img: 'assets/img/fullbody_sasha1.png', clip: 'fam_sasha1', animal: 'dino', h: 3.6, joins: false },
+      { z: -28, x: -2.3, img: 'assets/img/mascot_chase.png', clip: 'fam_chase', animal: 'dog1', h: 2.2, joins: true },
+      { z: -66, x: 2.3, img: 'assets/img/mascot_pikachu.png', clip: 'fam_pikachu', animal: 'dino', h: 2.1, joins: true },
     ],
     rescues: [
-      { img: 'assets/img/cutout_family_chaser.png', clip: 'greet_dog', animal: 'dog1', item: '🪨', h: 1.9 },
-      { img: 'assets/img/cutout_family_lusi.png', clip: 'fam_mom', animal: 'dino_rumble', item: '⚡', h: 1.9 },
-      { img: 'assets/img/fullbody_dad.png', clip: 'fam_dad', animal: 'dog2', item: '🔑', h: 3.7 },
+      { img: 'assets/img/cutout_family_chaser.png', clip: 'greet_dog', animal: 'dog1', item: '🌿', h: 1.9 },
+      { img: 'assets/img/cutout_family_lusi.png', clip: 'greet_dog', animal: 'dog2', item: '🪵', h: 1.9 },
+      { img: 'assets/img/fullbody_sasha1.png', clip: 'fam_sasha1', animal: 'dino', item: '🥚', h: 3.6 },
     ],
   },
-};
-
-// 10 Enchanting Fairytale Stories (5 Unicorn Castle + 5 Dino Valley)
-// Each story has its own warm Narrator intro, story-linked math questions, chapter transitions, finale & themed visuals!
-const FAIRYTALE_STORIES = {
-  unicorn: [
-    { key: 'uni', icon: '👑', stone: '💎', treat: '🧁', lock: '🔒', openLock: '🔓' },
-    { key: 'u2',  icon: '🌈', stone: '🌟', treat: '🍭', lock: '☁️', openLock: '✨' },
-    { key: 'u3',  icon: '🎂', stone: '🌸', treat: '🦴', lock: '🎀', openLock: '🎉' },
-    { key: 'u4',  icon: '🌙', stone: '💫', treat: '🍪', lock: '🔮', openLock: '✨' },
-    { key: 'u5',  icon: '🎵', stone: '💎', treat: '🍓', lock: '🔔', openLock: '🎶' },
-  ],
-  dino: [
-    { key: 'dino', icon: '🥚', stone: '🪨', treat: '🍓', lock: '💎', openLock: '💨' },
-    { key: 'd2',   icon: '🍦', stone: '🪵', treat: '🍌', lock: '🧊', openLock: '💧' },
-    { key: 'd3',   icon: '🗺️', stone: '🐚', treat: '🍉', lock: '⚓', openLock: '✨' },
-    { key: 'd4',   icon: '⚡', stone: '🪨', treat: '🍎', lock: '⚡', openLock: '✨' },
-    { key: 'd5',   icon: '🐾', stone: '🪵', treat: '🥕', lock: '🏅', openLock: '🌟' },
-  ],
-};
+  {
+    id: 'q7', realm: 'dino', icon: '❄️',
+    cardBg: 'linear-gradient(135deg, #0ea5e9, #a5f3fc)',
+    starImg: 'assets/img/fullbody_dad.png',
+    heroIdle: 'assets/img/trex_mascot.png', heroHappy: 'assets/img/trex_happy.png', heroAnimal: 'dino',
+    skyPano: 'assets/img/world_pano_dino.jpg', groundTex: 'assets/img/tex_meadow_dino.jpg',
+    skyTint: 0xbae6fd, fogHex: 0xe0f2fe, sunHex: 0xe0f2fe,
+    grassTint: 0xe0f2fe, hillHex: 0x7dd3fc, roadHex: 0xf0f9ff, curbHex: 0xf472b6, lanternHex: 0xf472b6,
+    propStyle: 'snow_icicles', finaleKind: 'snow_crown',
+    stages: [
+      { kind: 'clear_blocker', op: 'sub', icon: '🧊', subIcon: '💧', colorHex: 0x38bdf8, blockerShape: 'icicle' },
+      { kind: 'magic_cauldron', op: 'add', icon: '☕', subIcon: '✨', colorHex: 0xf472b6 },
+      { kind: 'tower_stairs', op: 'add', icon: '❄️', subIcon: '✨', colorHex: 0x7dd3fc },
+    ],
+    npcs: [
+      { z: -15, x: -2.4, img: 'assets/img/fullbody_dad.png', clip: 'fam_dad', animal: 'dino', h: 3.7, joins: false },
+      { z: -28, x: 2.3, img: 'assets/img/mascot_skye.png', clip: 'fam_skye', animal: 'dog1', h: 2.1, joins: true },
+      { z: -66, x: -2.3, img: 'assets/img/cutout_family_lusi.png', clip: 'greet_dog', animal: 'dog2', h: 1.9, joins: true },
+    ],
+    rescues: [
+      { img: 'assets/img/cutout_family_chaser.png', clip: 'greet_dog', animal: 'dog1', item: '🧊', h: 1.9 },
+      { img: 'assets/img/cutout_family_billi.png', clip: 'greet_dog', animal: 'dog2', item: '☕', h: 1.9 },
+      { img: 'assets/img/fullbody_dad.png', clip: 'fam_dad', animal: 'dino', item: '❄️', h: 3.7 },
+    ],
+  },
+  {
+    id: 'q8', realm: 'dino', icon: '🐚',
+    cardBg: 'linear-gradient(135deg, #06b6d4, #2563eb)',
+    starImg: 'assets/img/mascot_babyshark.png',
+    heroIdle: 'assets/img/trex_mascot.png', heroHappy: 'assets/img/trex_happy.png', heroAnimal: 'dino',
+    skyPano: 'assets/img/world_pano_dino.jpg', groundTex: 'assets/img/tex_meadow_dino.jpg',
+    skyTint: 0x22d3ee, fogHex: 0x0891b2, sunHex: 0xa5f3fc,
+    grassTint: 0x06b6d4, hillHex: 0x0e7490, roadHex: 0xfef08a, curbHex: 0xf43f5e, lanternHex: 0x67e8f9,
+    propStyle: 'coral_bubbles', finaleKind: 'clam',
+    stages: [
+      { kind: 'bridge', op: 'add', icon: '🐚', subIcon: '🫧', colorHex: 0xf472b6, riverHex: 0x0284c7 },
+      { kind: 'clear_blocker', op: 'sub', icon: '🦀', subIcon: '🫧', colorHex: 0xf43f5e, blockerShape: 'sprite' },
+      { kind: 'gate', op: 'sub', icon: '⚓', subIcon: '🫧', colorHex: 0x0284c7 },
+    ],
+    npcs: [
+      { z: -15, x: 2.3, img: 'assets/img/mascot_babyshark.png', clip: 'fam_babyshark', animal: 'dino', h: 2.3, joins: true },
+      { z: -28, x: -2.4, img: 'assets/img/fullbody_mom.png', clip: 'fam_mom', animal: 'dino', h: 3.5, joins: false },
+      { z: -66, x: 2.3, img: 'assets/img/mascot_pikachu.png', clip: 'fam_pikachu', animal: 'dino', h: 2.1, joins: true },
+    ],
+    rescues: [
+      { img: 'assets/img/cutout_family_chaser.png', clip: 'greet_dog', animal: 'dog1', item: '🐚', h: 1.9 },
+      { img: 'assets/img/cutout_family_lusi.png', clip: 'fam_babyshark', animal: 'dog2', item: '🗺️', h: 1.9 },
+      { img: 'assets/img/fullbody_mom.png', clip: 'fam_mom', animal: 'dino', item: '🦪', h: 3.5 },
+    ],
+  },
+  {
+    id: 'q9', realm: 'dino', icon: '⚡',
+    cardBg: 'linear-gradient(135deg, #facc15, #7e22ce)',
+    starImg: 'assets/img/mascot_pikachu.png',
+    heroIdle: 'assets/img/trex_mascot.png', heroHappy: 'assets/img/trex_happy.png', heroAnimal: 'dino',
+    skyPano: 'assets/img/world_pano_dino.jpg', groundTex: 'assets/img/tex_meadow_dino.jpg',
+    skyTint: 0x7e22ce, fogHex: 0x581c87, sunHex: 0xfde047,
+    grassTint: 0x84cc16, hillHex: 0x6b21a8, roadHex: 0xfef9c3, curbHex: 0xfacc15, lanternHex: 0xfef08a,
+    propStyle: 'lightning_pillars', finaleKind: 'lightning',
+    stages: [
+      { kind: 'magic_cauldron', op: 'add', icon: '⚡', subIcon: '✨', colorHex: 0xfacc15 },
+      { kind: 'tower_stairs', op: 'add', icon: '🔋', subIcon: '⚡', colorHex: 0xfde047 },
+      { kind: 'clear_blocker', op: 'sub', icon: '⛈️', subIcon: '⚡', colorHex: 0xa855f7, blockerShape: 'cloud' },
+    ],
+    npcs: [
+      { z: -15, x: 2.3, img: 'assets/img/mascot_pikachu.png', clip: 'fam_pikachu', animal: 'dino', h: 2.2, joins: true },
+      { z: -28, x: -2.3, img: 'assets/img/fullbody_dad.png', clip: 'fam_dad', animal: 'dino', h: 3.6, joins: false },
+      { z: -66, x: 2.3, img: 'assets/img/cutout_family_billi.png', clip: 'greet_dog', animal: 'dog2', h: 1.9, joins: true },
+    ],
+    rescues: [
+      { img: 'assets/img/cutout_family_chaser.png', clip: 'greet_dog', animal: 'dog1', item: '⚡', h: 1.9 },
+      { img: 'assets/img/cutout_family_lusi.png', clip: 'greet_dog', animal: 'dog2', item: '🔋', h: 1.9 },
+      { img: 'assets/img/cutout_family_dog_tsocha.png', clip: 'greet_dog', animal: 'dog1', item: '🌟', h: 1.9 },
+    ],
+  },
+  {
+    id: 'q10', realm: 'dino', icon: '🐾',
+    cardBg: 'linear-gradient(135deg, #2563eb, #ef4444)',
+    starImg: 'assets/img/mascot_chase.png',
+    heroIdle: 'assets/img/trex_mascot.png', heroHappy: 'assets/img/trex_happy.png', heroAnimal: 'dino',
+    skyPano: 'assets/img/world_pano_dino.jpg', groundTex: 'assets/img/tex_meadow_dino.jpg',
+    skyTint: 0x60a5fa, fogHex: 0xfed7aa, sunHex: 0xffffff,
+    grassTint: 0xfb923c, hillHex: 0xea580c, roadHex: 0xe2e8f0, curbHex: 0x2563eb, lanternHex: 0xef4444,
+    propStyle: 'canyon_beacons', finaleKind: 'paw_badge',
+    stages: [
+      { kind: 'clear_blocker', op: 'sub', icon: '🪨', subIcon: '💨', colorHex: 0x78716c, blockerShape: 'boulder' },
+      { kind: 'bridge', op: 'add', icon: '🚧', subIcon: '✨', colorHex: 0x2563eb, riverHex: 0x0ea5e9 },
+      { kind: 'tower_stairs', op: 'add', icon: '🚁', subIcon: '🌟', colorHex: 0xec4899 },
+    ],
+    npcs: [
+      { z: -15, x: -2.3, img: 'assets/img/mascot_chase.png', clip: 'fam_chase', animal: 'dog1', h: 2.2, joins: true },
+      { z: -28, x: 2.3, img: 'assets/img/mascot_skye.png', clip: 'fam_skye', animal: 'dog2', h: 2.1, joins: true },
+      { z: -66, x: -2.3, img: 'assets/img/cutout_family_chaser.png', clip: 'greet_dog', animal: 'dog1', h: 1.9, joins: true },
+    ],
+    rescues: [
+      { img: 'assets/img/unicorn_mascot.png', clip: 'greet_naomi', animal: 'unicorn', item: '🐾', h: 2.4 },
+      { img: 'assets/img/cutout_family_dog_tsocha.png', clip: 'greet_dog', animal: 'dog2', item: '🚧', h: 1.9 },
+      { img: 'assets/img/fullbody_mom.png', clip: 'fam_mom', animal: 'dino', item: '🏅', h: 3.5 },
+    ],
+  },
+];
 
 export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCelebrate }) {
   const theme = THEMES[profile.theme] || THEMES.unicorn;
-  let qid = theme.id === 'dino' ? 'dino' : 'unicorn';
-  let storyIdx = { unicorn: (profile.questsCompleted || 0) % 5, dino: (profile.questsCompleted || 0) % 5 };
+  if (!Array.isArray(profile.completedQuests)) profile.completedQuests = [];
+  let currentQuestIndex = theme.id === 'dino' ? 5 : 0;
+  // Auto-start on the next uncompleted quest in the player's preferred realm!
+  const realmStart = theme.id === 'dino' ? 5 : 0;
+  for (let i = 0; i < 5; i++) {
+    if (!profile.completedQuests.includes(QUESTS_10[realmStart + i].id)) {
+      currentQuestIndex = realmStart + i;
+      break;
+    }
+  }
+
   let destroyed = false;
   let rafId = null;
   let renderer = null;
 
-  function activeStory() {
-    const list = FAIRYTALE_STORIES[qid];
-    return list[storyIdx[qid] % list.length];
+  function activeQ() {
+    return QUESTS_10[currentQuestIndex % QUESTS_10.length];
   }
 
   root.innerHTML = `
@@ -126,8 +296,7 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
         <div class="quest-minimap-pill" id="q3-minimap"></div>
       </div>
       <div class="topbar-group">
-        <button class="pill-btn toy-pill" id="q3-story-next" aria-label="Next Fairytale">📖</button>
-        <button class="pill-btn toy-pill" id="q3-switch" aria-label="Switch Quest">${qid === 'unicorn' ? '🦖' : '🦄'}</button>
+        <button class="pill-btn toy-pill" id="q3-open-picker" aria-label="10 Fairytale Quests">📖</button>
         <button class="pill-btn toy-pill" id="q3-hear" aria-label="Hear Again">🔊</button>
       </div>
     </header>
@@ -139,19 +308,29 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     <div class="q3-controls">
       <button type="button" class="q3-fab q3-jump-fab" id="q3-jump" aria-label="Super Jump">⚡</button>
     </div>
+    <div id="q3-picker" class="q3-picker-overlay" style="display:none;">
+      <div class="q3-picker-card">
+        <div class="q3-picker-top">
+          <span class="q3-picker-badge">📖 ✨ 10</span>
+          <button type="button" class="pill-btn toy-pill" id="q3-picker-close" aria-label="Close">✖️</button>
+        </div>
+        <div class="q3-picker-grid" id="q3-picker-grid"></div>
+      </div>
+    </div>
   `;
 
   const mount = root.querySelector('#quest-3d-mount');
   const starsEl = root.querySelector('#q3-stars');
   const bagEl = root.querySelector('#q3-bag');
   const minimapEl = root.querySelector('#q3-minimap');
-  const switchBtn = root.querySelector('#q3-switch');
   const puzzleHud = root.querySelector('#q3-puzzle-hud');
   const speakerBadge = root.querySelector('#q3-speaker');
   const speakerImg = root.querySelector('#q3-speaker-img');
+  const pickerEl = root.querySelector('#q3-picker');
+  const pickerGrid = root.querySelector('#q3-picker-grid');
   let speakerTimer = null;
 
-  function showSpeaker(imgSrc, durationMs = 4200) {
+  function showSpeaker(imgSrc, durationMs = 6000) {
     if (!speakerBadge || !speakerImg) return;
     speakerImg.src = imgSrc;
     speakerBadge.style.display = 'flex';
@@ -161,7 +340,32 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     }, durationMs);
   }
 
-  // === THREE.JS RENDERER SETUP ===
+  function renderQuestPicker() {
+    pickerGrid.innerHTML = QUESTS_10.map((q, idx) => {
+      const done = profile.completedQuests.includes(q.id);
+      const isCur = idx === currentQuestIndex;
+      return `
+        <button type="button" class="q3-quest-tile ${isCur ? 'active' : ''}" data-qidx="${idx}" style="background:${q.cardBg};">
+          <span class="q3-tile-num">${idx + 1}</span>
+          ${done ? '<span class="q3-tile-done">⭐</span>' : ''}
+          <img class="q3-tile-img" src="${q.starImg}" alt="" />
+          <span class="q3-tile-icon">${q.icon}</span>
+        </button>
+      `;
+    }).join('');
+    pickerGrid.querySelectorAll('.q3-quest-tile').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-qidx'));
+        pickerEl.style.display = 'none';
+        stopSpeaking();
+        playSfx('tap', state.settings.soundEnabled);
+        currentQuestIndex = idx;
+        build3DWorld();
+      });
+    });
+  }
+
+  // === THREE.JS RENDERER ===
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -177,7 +381,6 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     return t;
   }
 
-  // Helper: standing upright character sprite with grounded shadow disc in 3D space!
   function makeCharacter3D(imgUrl, height = 3.0) {
     const group = new THREE.Group();
     const shadow = new THREE.Mesh(
@@ -194,7 +397,6 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     sprite.scale.set(height * 0.85, height, 1);
     sprite.position.y = height / 2 + 0.05;
 
-    // Auto-fix exact aspect ratio when texture loads so characters never look squished!
     const img = new Image();
     img.onload = () => {
       const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
@@ -209,17 +411,15 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
 
   function getObstacleQuestionClips(ob) {
     const p = ob.prob;
-    const sk = activeStory().key;
+    const q = activeQ();
     if (ob.bonus) {
       return ['q_bonus_gate_pre', `n_${p.a}`, 'q_bonus_gate_mid', `n_${p.b}`, 'q_bonus_gate_post'];
     }
-    if (ob.kind === 'bridge') {
-      return [`q_${sk}_bridge_pre`, `n_${p.a}`, 'n_and', `n_${p.b}`, `q_${sk}_bridge_post`];
+    const sn = `s${ob.idx + 1}`;
+    if (ob.stage.op === 'sub') {
+      return [`fq_${q.id}_${sn}_pre`, `n_${p.a}`, `fq_${q.id}_${sn}_mid`, `n_${p.b}`, `fq_${q.id}_${sn}_post`];
     }
-    if (ob.kind === 'blocker') {
-      return [`q_${sk}_blocker_pre`, `n_${p.a}`, 'n_and', `n_${p.b}`, `q_${sk}_blocker_post`];
-    }
-    return [`q_${sk}_gate_pre`, `n_${p.a}`, `q_${sk}_gate_mid`, `n_${p.b}`, `q_${sk}_gate_post`];
+    return [`fq_${q.id}_${sn}_pre`, `n_${p.a}`, 'n_and', `n_${p.b}`, `fq_${q.id}_${sn}_post`];
   }
 
   function makeProblem(op) {
@@ -236,26 +436,26 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
       }
       return {
         a, b, op: '−', target: ans,
-        spoken: `If you have ${a} and take away ${b}, how many are left?`,
         keys: Array.from(set).sort(() => Math.random() - 0.5),
       };
     }
     const a = 1 + Math.floor(Math.random() * Math.max(2, Math.floor(cap / 2)));
     const b = 1 + Math.floor(Math.random() * Math.max(2, Math.min(4, cap - a)));
-    return { a, b, op: '+', target: a + b, spoken: `What is ${a} plus ${b}?` };
+    return { a, b, op: '+', target: a + b };
   }
 
-  // World state variables (rebuilt when switching Unicorn <-> Dino 3D world)
+  // World state
   let scene, camera;
   let heroGroup, heroTexIdle, heroTexHappy;
   let heroX = 0, heroZ = 0, targetX = 0, targetZ = 0;
   let heroJumpY = 0, heroJumpVy = 0, heroHappyUntil = 0;
   let walkPhase = 0;
-  let storyPhase = 'intro'; // 'intro' | 'walking' | 'dialogue' | 'puzzle' | 'finale_wait' | 'finale_party'
+  let storyPhase = 'intro';
   let worldBuildGen = 0;
 
   let groundMesh;
   let clouds3D = [];
+  let ambientParticles = [];
   let starCoins3D = [];
   let npcGroups = [];
   let npcSpoken = new Set();
@@ -276,24 +476,23 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
   let introProp = null;
   let introT = 0;
   let finaleOrbitT = 0;
+  let finaleZ = -152;
 
   function updateBag() {
-    const q = QUEST_3D[qid];
+    const q = activeQ();
     bagEl.innerHTML = q.rescues
       .map((_, i) => `<span class="bag-slot ${bagItems[i] ? 'filled' : ''}">${bagItems[i] || '❔'}</span>`)
       .join('');
   }
 
-  let finaleZ = -152;
-
   function updateMinimap() {
     const pct = Math.max(4, Math.min(96, (-heroZ / Math.abs(finaleZ + 4)) * 100));
-    const st = activeStory();
+    const q = activeQ();
     minimapEl.innerHTML = `
       <div class="mini-track">
         <div class="mini-fill" style="width:${pct}%;"></div>
-        <span class="mini-hero" style="left:${pct}%;">${qid === 'unicorn' ? '🦄' : '🦖'}</span>
-        <span class="mini-goal">${st.icon}</span>
+        <span class="mini-hero" style="left:${pct}%;">${q.realm === 'unicorn' ? '🦄' : '🦖'}</span>
+        <span class="mini-goal">${q.icon}</span>
       </div>
     `;
   }
@@ -308,13 +507,11 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
       );
       m.position.set(x, y, z);
       scene.add(m);
-      const ang = Math.random() * Math.PI * 2;
-      const spd = 0.08 + Math.random() * 0.22;
       confetti3D.push({
         mesh: m,
-        vx: Math.cos(ang) * spd,
-        vy: 0.18 + Math.random() * 0.25,
-        vz: Math.sin(ang) * spd,
+        vx: (Math.random() - 0.5) * 0.32,
+        vy: 0.16 + Math.random() * 0.28,
+        vz: (Math.random() - 0.5) * 0.32,
         rx: (Math.random() - 0.5) * 0.25,
         ry: (Math.random() - 0.5) * 0.25,
         life: 1.0,
@@ -322,353 +519,469 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     }
   }
 
+  // Build themed side-of-road 3D scenery props unique to each of the 10 quests!
+  function buildQuestSceneryProp(style, side, i) {
+    const grp = new THREE.Group();
+    if (style === 'lollipops') {
+      const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 3.4, 8), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+      stick.position.y = 1.7;
+      const colors = [0xf472b6, 0x38bdf8, 0xfbbf24, 0xa855f7];
+      const candy = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.36, 16), new THREE.MeshStandardMaterial({ color: colors[i % colors.length], roughness: 0.3 }));
+      candy.rotation.x = Math.PI / 2;
+      candy.position.y = 3.5;
+      grp.add(stick, candy);
+    } else if (style === 'sunflowers') {
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 3.0, 8), new THREE.MeshStandardMaterial({ color: 0x16a34a }));
+      stem.position.y = 1.5;
+      const petals = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.34, 8, 14), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+      petals.position.y = 3.2;
+      const center = new THREE.Mesh(new THREE.SphereGeometry(0.65, 10, 8), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+      center.position.y = 3.2;
+      grp.add(stem, petals, center);
+    } else if (style === 'moon_lanterns') {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 4.0, 8), new THREE.MeshStandardMaterial({ color: 0x4338ca }));
+      post.position.y = 2.0;
+      const moon = new THREE.Mesh(new THREE.SphereGeometry(0.85, 14, 12), new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.85 }));
+      moon.position.y = 4.2;
+      grp.add(post, moon);
+    } else if (style === 'crystal_spires') {
+      const col = i % 2 === 0 ? 0x2dd4bf : 0xc084fc;
+      const spire = new THREE.Mesh(new THREE.OctahedronGeometry(1.25, 0), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.45, roughness: 0.2 }));
+      spire.scale.set(0.8, 2.5, 0.8);
+      spire.position.y = 2.2;
+      grp.add(spire);
+    } else if (style === 'snow_icicles') {
+      const base = new THREE.Mesh(new THREE.SphereGeometry(1.1, 12, 10), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 }));
+      base.position.y = 1.0;
+      const mid = new THREE.Mesh(new THREE.SphereGeometry(0.78, 12, 10), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.5 }));
+      mid.position.y = 2.3;
+      const hat = new THREE.Mesh(new THREE.ConeGeometry(0.6, 1.0, 10), new THREE.MeshStandardMaterial({ color: 0xf472b6 }));
+      hat.position.y = 3.3;
+      grp.add(base, mid, hat);
+    } else if (style === 'coral_bubbles') {
+      const col = i % 2 === 0 ? 0xf43f5e : 0xf472b6;
+      const coral = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.6, 2.8, 8), new THREE.MeshStandardMaterial({ color: col, roughness: 0.4 }));
+      coral.position.y = 1.4;
+      const branch = new THREE.Mesh(new THREE.SphereGeometry(0.95, 10, 8), new THREE.MeshStandardMaterial({ color: col, roughness: 0.4 }));
+      branch.position.y = 2.9;
+      grp.add(coral, branch);
+    } else if (style === 'lightning_pillars') {
+      const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.55, 3.8, 8), new THREE.MeshStandardMaterial({ color: 0x3b0764 }));
+      pil.position.y = 1.9;
+      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.95, 0), new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.9 }));
+      orb.position.y = 4.3;
+      grp.add(pil, orb);
+    } else if (style === 'canyon_beacons') {
+      const rock = new THREE.Mesh(new THREE.ConeGeometry(1.5, 3.6, 6), new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.85 }));
+      rock.position.y = 1.8;
+      const flag = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.65, 0.12), new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0x2563eb : 0xef4444 }));
+      flag.position.set(0.5, 3.9, 0);
+      grp.add(rock, flag);
+    } else if (style === 'dawn_arches') {
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.42, 2.4, 8), new THREE.MeshStandardMaterial({ color: 0x92400e }));
+      trunk.position.y = 1.2;
+      const bush = new THREE.Mesh(new THREE.SphereGeometry(1.4, 12, 10), new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0xfda4af : 0xfbbf24 }));
+      bush.position.y = 2.8;
+      grp.add(trunk, bush);
+    } else {
+      // jungle_ferns
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.46, 2.6, 8), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+      trunk.position.y = 1.3;
+      const top = new THREE.Mesh(new THREE.ConeGeometry(1.8, 3.4, 7), new THREE.MeshStandardMaterial({ color: i % 2 === 0 ? 0x16a34a : 0x22c55e }));
+      top.position.y = 3.6;
+      grp.add(trunk, top);
+    }
+    return grp;
+  }
+
+  // Build custom 3D Finale Prop unique to each of the 10 quests!
+  function buildFinaleProp3D(kind) {
+    const grp = new THREE.Group();
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.35, metalness: 0.55, roughness: 0.2 });
+    if (kind === 'crown') {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.35, 12, 24), goldMat);
+      ring.rotation.x = Math.PI / 2;
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.7, 0), new THREE.MeshStandardMaterial({ color: 0xf472b6, emissive: 0xec4899, emissiveIntensity: 0.6 }));
+      gem.position.y = 0.9;
+      grp.add(ring, gem);
+    } else if (kind === 'cake') {
+      const t1 = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 1.0, 20), new THREE.MeshStandardMaterial({ color: 0xf472b6 }));
+      const t2 = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 0.9, 20), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
+      t2.position.y = 0.95;
+      const t3 = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.8, 20), new THREE.MeshStandardMaterial({ color: 0xfde047 }));
+      t3.position.y = 1.8;
+      grp.add(t1, t2, t3);
+    } else if (kind === 'bone') {
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 3.0, 12), goldMat);
+      bar.rotation.z = Math.PI / 2;
+      [-1.5, 1.5].forEach((bx) => {
+        [-0.4, 0.4].forEach((by) => {
+          const knob = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), goldMat);
+          knob.position.set(bx, by, 0);
+          grp.add(knob);
+        });
+      });
+      grp.add(bar);
+    } else if (kind === 'moon') {
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(1.75, 20, 16), new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.65, roughness: 0.25 }));
+      grp.add(orb);
+    } else if (kind === 'crystal' || kind === 'lightning') {
+      const col = kind === 'crystal' ? 0x2dd4bf : 0xfacc15;
+      const cry = new THREE.Mesh(new THREE.OctahedronGeometry(1.7, 0), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.55, roughness: 0.15 }));
+      cry.scale.set(0.9, 1.6, 0.9);
+      grp.add(cry);
+    } else if (kind === 'snow_crown') {
+      const snow = new THREE.Mesh(new THREE.SphereGeometry(1.65, 18, 14), new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0x38bdf8, emissiveIntensity: 0.35 }));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.28, 10, 20), new THREE.MeshStandardMaterial({ color: 0xf472b6, emissive: 0xec4899, emissiveIntensity: 0.5 }));
+      ring.rotation.x = Math.PI / 2;
+      grp.add(snow, ring);
+    } else if (kind === 'clam') {
+      const shell = new THREE.Mesh(new THREE.SphereGeometry(1.7, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.MeshStandardMaterial({ color: 0xf472b6 }));
+      shell.rotation.x = Math.PI;
+      const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.9, 16, 14), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xa5f3fc, emissiveIntensity: 0.55 }));
+      pearl.position.y = 0.55;
+      grp.add(shell, pearl);
+    } else if (kind === 'paw_badge') {
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.7, 0.45, 24), goldMat);
+      disc.rotation.x = Math.PI / 2;
+      const inner = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.52, 20), new THREE.MeshStandardMaterial({ color: 0x2563eb }));
+      inner.rotation.x = Math.PI / 2;
+      grp.add(disc, inner);
+    } else {
+      // Golden Dino Egg
+      const egg = new THREE.Mesh(new THREE.SphereGeometry(1.65, 20, 16), goldMat);
+      egg.scale.set(1, 1.35, 1);
+      grp.add(egg);
+    }
+    return grp;
+  }
+
+  // Build one of our 6 modular interactive 3D setpieces at position z!
+  function buildStageSetpiece3D(stage, z, prob, idx, rescueMesh) {
+    const ob = {
+      idx, stage, kind: stage.kind, stopZ: z + 7.5, z, prob, placed: 0,
+      cleared: false, clearAnim: 0, rescueMesh,
+    };
+    const col = stage.colorHex || 0xfbbf24;
+
+    if (stage.kind === 'bridge') {
+      const river = new THREE.Mesh(
+        new THREE.PlaneGeometry(240, 13),
+        new THREE.MeshStandardMaterial({ color: stage.riverHex || 0x38bdf8, roughness: 0.15, metalness: 0.2 })
+      );
+      river.rotation.x = -Math.PI / 2;
+      river.position.set(0, 0.11, z);
+      scene.add(river);
+
+      const planks = [];
+      for (let i = 0; i < prob.target; i++) {
+        const plank = new THREE.Mesh(
+          new THREE.BoxGeometry(6.8, 0.34, 11.4 / prob.target - 0.15),
+          new THREE.MeshStandardMaterial({ color: col, roughness: 0.3, transparent: true, opacity: 0.24 })
+        );
+        plank.position.set(0, 0.22, z + 5.2 - (i + 0.5) * (11.4 / prob.target));
+        scene.add(plank);
+        planks.push(plank);
+      }
+      ob.planks = planks;
+    } else if (stage.kind === 'magic_cauldron') {
+      const grp = new THREE.Group();
+      const bowl = new THREE.Mesh(
+        new THREE.SphereGeometry(2.1, 18, 12, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55),
+        new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.4, roughness: 0.3 })
+      );
+      bowl.position.y = 2.0;
+      const liquid = new THREE.Mesh(
+        new THREE.CircleGeometry(1.95, 20),
+        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.65 })
+      );
+      liquid.rotation.x = -Math.PI / 2;
+      liquid.position.y = 1.9;
+      grp.add(bowl, liquid);
+      const orbs = [];
+      for (let i = 0; i < prob.target; i++) {
+        const ang = (i / prob.target) * Math.PI * 2;
+        const orb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.42, 12, 10),
+          new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.7, transparent: true, opacity: 0.2 })
+        );
+        orb.position.set(Math.cos(ang) * 1.5, 2.7 + (i % 2) * 0.45, Math.sin(ang) * 1.5);
+        grp.add(orb);
+        orbs.push(orb);
+      }
+      grp.position.set(0, 0, z);
+      scene.add(grp);
+      ob.mesh = grp;
+      ob.planks = orbs;
+    } else if (stage.kind === 'tower_stairs') {
+      const grp = new THREE.Group();
+      const steps = [];
+      for (let i = 0; i < prob.target; i++) {
+        const step = new THREE.Mesh(
+          new THREE.BoxGeometry(5.2 - i * 0.15, 0.42, 1.3),
+          new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.35, transparent: true, opacity: 0.24 })
+        );
+        step.position.set(0, 0.4 + i * 0.55, 3.0 - i * 1.0);
+        grp.add(step);
+        steps.push(step);
+      }
+      grp.position.set(0, 0, z);
+      scene.add(grp);
+      ob.mesh = grp;
+      ob.planks = steps;
+    } else if (stage.kind === 'feed_friend') {
+      const grp = makeCharacter3D(stage.friendImg || 'assets/img/mascot_dragon.png', 3.9);
+      grp.position.set(0, 0, z);
+      scene.add(grp);
+      ob.mesh = grp;
+    } else if (stage.kind === 'clear_blocker') {
+      const grp = new THREE.Group();
+      const count = Math.min(prob.a, 8);
+      const shape = stage.blockerShape || 'boulder';
+      let emojiTex = null;
+      if (shape === 'sprite') {
+        const cv = document.createElement('canvas');
+        cv.width = 160; cv.height = 160;
+        const c2 = cv.getContext('2d');
+        c2.font = '120px sans-serif';
+        c2.textAlign = 'center';
+        c2.textBaseline = 'middle';
+        c2.fillText(stage.icon, 80, 90);
+        emojiTex = new THREE.CanvasTexture(cv);
+        emojiTex.colorSpace = THREE.SRGBColorSpace;
+      }
+      for (let i = 0; i < count; i++) {
+        const bx = ((i % 4) - 1.5) * 1.65;
+        const by = 1.15 + Math.floor(i / 4) * 1.65;
+        let b;
+        if (shape === 'marshmallow') {
+          b = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 1.25, 14), new THREE.MeshStandardMaterial({ color: col, roughness: 0.45 }));
+        } else if (shape === 'cloud') {
+          b = new THREE.Group();
+          const cm = new THREE.MeshStandardMaterial({ color: col, roughness: 0.75 });
+          const s1 = new THREE.Mesh(new THREE.SphereGeometry(0.65, 10, 8), cm);
+          const s2 = new THREE.Mesh(new THREE.SphereGeometry(0.48, 10, 8), cm); s2.position.set(0.5, -0.1, 0);
+          const s3 = new THREE.Mesh(new THREE.SphereGeometry(0.48, 10, 8), cm); s3.position.set(-0.5, -0.1, 0);
+          b.add(s1, s2, s3);
+        } else if (shape === 'vine') {
+          b = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 3.4, 8), new THREE.MeshStandardMaterial({ color: col, roughness: 0.7 }));
+        } else if (shape === 'icicle') {
+          b = new THREE.Mesh(new THREE.ConeGeometry(0.5, 2.1, 8), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.25, roughness: 0.2 }));
+          b.rotation.x = Math.PI;
+        } else if (shape === 'sprite' && emojiTex) {
+          b = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex, transparent: true }));
+          b.scale.set(1.6, 1.6, 1);
+        } else {
+          b = new THREE.Mesh(new THREE.DodecahedronGeometry(0.85, 1), new THREE.MeshStandardMaterial({ color: col, roughness: 0.65 }));
+        }
+        b.position.set(bx, by, (i % 2) * 0.55);
+        grp.add(b);
+      }
+      grp.position.set(0, 0, z);
+      scene.add(grp);
+      ob.mesh = grp;
+    } else {
+      // 'gate' (3D hinged double archway)
+      const gateGroup = new THREE.Group();
+      const doorMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.35 });
+      const trimMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.5, roughness: 0.3 });
+      const leftPivot = new THREE.Group(); leftPivot.position.set(-3.4, 0, 0);
+      const leftDoor = new THREE.Mesh(new THREE.BoxGeometry(3.3, 5.2, 0.4), doorMat);
+      leftDoor.position.set(1.65, 2.6, 0); leftPivot.add(leftDoor);
+      const rightPivot = new THREE.Group(); rightPivot.position.set(3.4, 0, 0);
+      const rightDoor = new THREE.Mesh(new THREE.BoxGeometry(3.3, 5.2, 0.4), doorMat);
+      rightDoor.position.set(-1.65, 2.6, 0); rightPivot.add(rightDoor);
+      [-3.7, 3.7].forEach((px) => {
+        const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 6.2, 12), trimMat);
+        pil.position.set(px, 3.1, 0); gateGroup.add(pil);
+      });
+      gateGroup.add(leftPivot, rightPivot);
+      gateGroup.position.set(0, 0, z);
+      scene.add(gateGroup);
+      ob.leftPivot = leftPivot;
+      ob.rightPivot = rightPivot;
+    }
+    return ob;
+  }
+
   function build3DWorld() {
-    const q = QUEST_3D[qid];
-    const extraStages = Math.min(2, profile.questsCompleted || 0);
-    finaleZ = -152 - extraStages * 36;
+    const q = activeQ();
     scene = new THREE.Scene();
-    scene.background = new THREE.Color(q.skyHex);
-    scene.fog = new THREE.FogExp2(q.fogHex, 0.0095);
+    scene.background = new THREE.Color(q.skyTint);
+    scene.fog = new THREE.FogExp2(q.fogHex, 0.0052);
 
-    camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 260);
-    camera.position.set(0, 6.2, 10.5);
+    camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 460);
 
-    // Warm Storybook Sunlight + Sky Hemisphere Light
-    const hemi = new THREE.HemisphereLight(0xffffff, q.grassHex, 1.05);
+    // 3D Sky Panorama Dome tinted to each quest's distinct atmosphere!
+    const skyTex = loadTex(q.skyPano);
+    skyTex.wrapS = THREE.RepeatWrapping;
+    const skyDome = new THREE.Mesh(
+      new THREE.SphereGeometry(290, 32, 20),
+      new THREE.MeshBasicMaterial({ map: skyTex, color: q.skyTint, side: THREE.BackSide, fog: false })
+    );
+    skyDome.position.set(0, 12, -90);
+    scene.add(skyDome);
+
+    // Quest-specific lighting
+    const hemi = new THREE.HemisphereLight(q.sunHex, q.grassTint, 1.1);
     scene.add(hemi);
-    const sun = new THREE.DirectionalLight(0xfffbeb, 1.35);
-    sun.position.set(18, 34, 20);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    const sun = new THREE.DirectionalLight(q.sunHex, 1.2);
+    sun.position.set(18, 34, 22);
     scene.add(sun);
 
-    // Nano Banana Painted Sky Panorama Dome wrapping the 3D horizon!
-    const skyTex = loadTex(q.skyPano);
-    const skyCyl = new THREE.Mesh(
-      new THREE.CylinderGeometry(125, 125, 78, 36, 1, true),
-      new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false })
-    );
-    skyCyl.position.set(0, 26, -78);
-    scene.add(skyCyl);
+    const extraStages = Math.min(2, Math.floor((profile.questsCompleted || 0) / 3));
+    finaleZ = -152 - extraStages * 36;
 
-    // Endless 3D Nano Banana Painted Meadow Terrain Plane!
-    const gTex = loadTex(q.groundTex);
-    gTex.wrapS = THREE.RepeatWrapping;
-    gTex.wrapT = THREE.RepeatWrapping;
-    gTex.repeat.set(26, 42);
+    // Textured 3D Ground Plane tinted to this quest's unique biome!
+    const groundTex = loadTex(q.groundTex);
+    groundTex.wrapS = THREE.RepeatWrapping;
+    groundTex.wrapT = THREE.RepeatWrapping;
+    groundTex.repeat.set(22, 34);
     groundMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(180, 280),
-      new THREE.MeshStandardMaterial({ map: gTex, roughness: 0.92 })
+      new THREE.PlaneGeometry(260, 440),
+      new THREE.MeshStandardMaterial({ map: groundTex, color: q.grassTint, roughness: 0.92 })
     );
     groundMesh.rotation.x = -Math.PI / 2;
-    groundMesh.position.set(0, 0, -90);
-    groundMesh.receiveShadow = true;
+    groundMesh.position.set(0, 0, -110);
     scene.add(groundMesh);
 
-    // Raised 3D Cobblestone Adventure Road (with gap for the 3D River at z = -44..-55!)
-    const roadMat = new THREE.MeshStandardMaterial({ color: q.roadHex, roughness: 0.75 });
-    const curbMat = new THREE.MeshStandardMaterial({ color: q.curbHex, roughness: 0.5 });
-    const addRoadSegment = (zStart, zEnd) => {
-      const len = Math.abs(zEnd - zStart);
-      const midZ = (zStart + zEnd) / 2;
-      const road = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.16, len), roadMat);
-      road.position.set(0, 0.06, midZ);
-      road.receiveShadow = true;
-      scene.add(road);
-      [-3.5, 3.5].forEach((cx) => {
-        const curb = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, len), curbMat);
-        curb.position.set(cx, 0.12, midZ);
-        scene.add(curb);
-      });
-    };
-    addRoadSegment(8, -43);
-    addRoadSegment(-55, finaleZ - 16);
-
-    // 3D Sparkling Blue River cutting across the world at z = -49!
-    const river = new THREE.Mesh(
-      new THREE.BoxGeometry(140, 0.14, 12.2),
-      new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.18, metalness: 0.25 })
+    // 3D Cobblestone Road + Curbs + Glowing Lanterns
+    const roadLen = Math.abs(finaleZ) + 48;
+    const road = new THREE.Mesh(
+      new THREE.PlaneGeometry(7.2, roadLen),
+      new THREE.MeshStandardMaterial({ color: q.roadHex, roughness: 0.72 })
     );
-    river.position.set(0, 0.04, -49);
-    scene.add(river);
+    road.rotation.x = -Math.PI / 2;
+    road.position.set(0, 0.05, -roadLen / 2 + 20);
+    scene.add(road);
 
-    // Baby Shark swimming in the 3D River!
-    babyShark3D = makeCharacter3D('assets/img/mascot_babyshark.png', 2.4);
-    babyShark3D.position.set(3.5, 0.2, -49);
-    scene.add(babyShark3D);
+    const curbGeo = new THREE.BoxGeometry(0.42, 0.24, roadLen);
+    const curbMat = new THREE.MeshStandardMaterial({ color: q.curbHex, roughness: 0.45 });
+    [-3.8, 3.8].forEach((cx) => {
+      const c = new THREE.Mesh(curbGeo, curbMat);
+      c.position.set(cx, 0.12, -roadLen / 2 + 20);
+      scene.add(c);
+    });
 
-    // Rolling 3D Hills safely outside the road corridor (zero road occlusion!)
-    const hillMat = new THREE.MeshStandardMaterial({ color: q.hillHex, roughness: 0.85 });
-    for (let i = 0; i < 26; i++) {
+    const postGeo = new THREE.CylinderGeometry(0.08, 0.1, 1.35, 6);
+    const postMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 });
+    const bulbGeo = new THREE.SphereGeometry(0.26, 8, 8);
+    const bulbMat = new THREE.MeshStandardMaterial({ color: q.lanternHex, emissive: q.lanternHex, emissiveIntensity: 0.9 });
+    for (let lz = -4; lz > finaleZ; lz -= 9) {
+      [-4.15, 4.15].forEach((lx) => {
+        const p = new THREE.Mesh(postGeo, postMat);
+        p.position.set(lx, 0.68, lz);
+        const b = new THREE.Mesh(bulbGeo, bulbMat);
+        b.position.set(lx, 1.48, lz);
+        scene.add(p, b);
+      });
+    }
+
+    // Rolling 3D Hills along the flanks
+    const hillMat = new THREE.MeshStandardMaterial({ color: q.hillHex, roughness: 0.9 });
+    for (let i = 0; i < 20; i++) {
       const side = i % 2 === 0 ? -1 : 1;
-      const r = 6 + (i % 4) * 2.5;
-      const hill = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 12), hillMat);
-      hill.scale.set(1.3, 0.55, 1.3);
-      hill.position.set(side * (16 + r * 1.35 + (i % 3) * 4), -0.6, -i * 7.2 + 8);
+      const r = 10 + (i % 4) * 3;
+      const hill = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), hillMat);
+      hill.scale.set(1.3, 0.52, 1.15);
+      hill.position.set(side * (16 + r * 1.35 + (i % 3) * 4), -2.0, -i * 11 - 6);
       scene.add(hill);
     }
 
-    // 3D Cobblestone Stepping Stones & Glowing Fairy/Jungle Curb Lanterns along the road!
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
-    const glowMat = new THREE.MeshBasicMaterial({ color: qid === 'unicorn' ? 0xfef08a : 0x38bdf8 });
-    for (let z = 4; z > -162; z -= 3.2) {
-      if (z < -42.5 && z > -55.5) continue;
-      const st = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.15, 0.08, 12), stoneMat);
-      st.position.set((Math.round(z) % 2 === 0 ? -0.9 : 0.9), 0.14, z);
-      scene.add(st);
-      if (Math.abs(Math.round(z)) % 6 === 0) {
-        [-4.1, 4.1].forEach((lx) => {
-          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.1, 8), new THREE.MeshStandardMaterial({ color: 0x92400e }));
-          post.position.set(lx, 0.55, z);
-          const orb = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 10), glowMat);
-          orb.position.set(lx, 1.2, z);
-          scene.add(post, orb);
-        });
-      }
-    }
-
-    // Floating 3D Fairy Dust / Fireflies sparkling across the sunlit 3D world!
-    const dustCount = 180;
-    const dustPos = new Float32Array(dustCount * 3);
-    for (let i = 0; i < dustCount; i++) {
-      dustPos[i * 3] = (Math.random() - 0.5) * 34;
-      dustPos[i * 3 + 1] = 0.8 + Math.random() * 8.5;
-      dustPos[i * 3 + 2] = -Math.random() * 165;
-    }
-    const dustGeo = new THREE.BufferGeometry();
-    dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
-    const dustPts = new THREE.Points(
-      dustGeo,
-      new THREE.PointsMaterial({ color: 0xfef08a, size: 0.35, transparent: true, opacity: 0.85 })
-    );
-    scene.add(dustPts);
-
-    // 3D Trees, Mushrooms, & Palm Trees lining the adventure road!
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.9 });
-    for (let i = 0; i < 36; i++) {
-      const z = -i * 4.6 + 2;
-      if (z < -41 && z > -57) continue; // keep river clear
+    // Unique 3D Scenery Props lining BOTH sides of the road for this specific quest!
+    for (let i = 0; i < 30; i++) {
+      const z = -6 - i * 6.5;
+      if (z < finaleZ - 14) break;
       const side = i % 2 === 0 ? -1 : 1;
-      const x = side * (6.2 + (i % 3) * 3.2);
-      const tree = new THREE.Group();
-      if (qid === 'unicorn' && i % 3 === 0) {
-        // Cute 3D Spotted Mushroom!
-        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.48, 1.5, 12), new THREE.MeshStandardMaterial({ color: 0xfef3c7 }));
-        stem.position.y = 0.75;
-        const cap = new THREE.Mesh(new THREE.SphereGeometry(1.2, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf472b6 }));
-        cap.position.y = 1.4;
-        tree.add(stem, cap);
-      } else {
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.4, 2.8, 10), trunkMat);
-        trunk.position.y = 1.4;
-        const col = qid === 'unicorn' ? (i % 2 === 0 ? 0xf9a8d4 : 0xc4b5fd) : (i % 2 === 0 ? 0x15803d : 0x16a34a);
-        const crown = new THREE.Mesh(
-          qid === 'unicorn' ? new THREE.DodecahedronGeometry(1.75, 1) : new THREE.ConeGeometry(1.8, 3.2, 8),
-          new THREE.MeshStandardMaterial({ color: col, roughness: 0.75 })
-        );
-        crown.position.y = 3.5;
-        tree.add(trunk, crown);
-      }
-      tree.position.set(x, 0, z);
-      scene.add(tree);
+      const x = side * (6.8 + (i % 3) * 2.5);
+      const prop = buildQuestSceneryProp(q.propStyle, side, i);
+      prop.position.set(x, 0, z);
+      scene.add(prop);
     }
 
-    // 3D Giant Rainbow Arch (Unicorn) or Smoking Friendly 3D Volcano (Dino) on the horizon!
-    if (qid === 'unicorn') {
-      const rbColors = [0xf472b6, 0xfb923c, 0xfacc15, 0x4ade80, 0x38bdf8, 0xc084fc];
-      rbColors.forEach((col, i) => {
-        const arc = new THREE.Mesh(
-          new THREE.TorusGeometry(28 - i * 0.9, 0.42, 10, 48, Math.PI),
-          new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.75 })
-        );
-        arc.position.set(0, 0, -68);
-        scene.add(arc);
-      });
-
-      // Towering 3D Fairytale Unicorn Castle at the Finale (z = -164)!
-      const castle = new THREE.Group();
-      const wallMat = new THREE.MeshStandardMaterial({ color: 0xfdf2f8, roughness: 0.5 });
-      const roofMat = new THREE.MeshStandardMaterial({ color: 0xa855f7, roughness: 0.4 });
-      const keep = new THREE.Mesh(new THREE.BoxGeometry(10, 10, 8), wallMat);
-      keep.position.y = 5;
-      castle.add(keep);
-      [[-5.5, 0], [5.5, 0], [0, -2]].forEach(([tx, tz], idx) => {
-        const h = idx === 2 ? 14 : 11;
-        const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 2.0, h, 16), wallMat);
-        tower.position.set(tx, h / 2, tz);
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(2.5, 4.5, 16), roofMat);
-        roof.position.set(tx, h + 2.2, tz);
-        castle.add(tower, roof);
-      });
-      castle.position.set(0, 0, finaleZ - 13);
-      scene.add(castle);
-    } else {
-      // Towering 3D Friendly Dino Volcano at z = -105!
-      const volc = new THREE.Mesh(
-        new THREE.ConeGeometry(16, 26, 16),
-        new THREE.MeshStandardMaterial({ color: 0x065f46, roughness: 0.9 })
-      );
-      volc.position.set(-22, 12, -98);
-      scene.add(volc);
-      const lava = new THREE.Mesh(
-        new THREE.CylinderGeometry(3.4, 4.2, 2, 12),
-        new THREE.MeshBasicMaterial({ color: 0xf97316 })
-      );
-      lava.position.set(-22, 24.5, -98);
-      scene.add(lava);
-    }
-
-    // 3D Volumetric Drifting Clouds
+    // 3D Clouds & Floating Ambient Magic Particles (fireflies / snowflakes / bubbles / stardust!)
     clouds3D = [];
-    const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 });
-    for (let i = 0; i < 16; i++) {
-      const cl = new THREE.Group();
-      [[-1.3, 0, 1.2], [0, 0.45, 1.6], [1.4, 0, 1.15]].forEach(([cx, cy, cr]) => {
-        const puff = new THREE.Mesh(new THREE.SphereGeometry(cr, 12, 10), cloudMat);
-        puff.position.set(cx, cy, 0);
-        cl.add(puff);
-      });
-      cl.position.set((i % 2 === 0 ? -1 : 1) * (8 + (i % 4) * 6), 13 + (i % 3) * 3, -i * 11 + 5);
-      scene.add(cl);
-      clouds3D.push(cl);
+    ambientParticles = [];
+    const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, transparent: true, opacity: 0.85 });
+    for (let i = 0; i < 12; i++) {
+      const cg = new THREE.Group();
+      const s1 = new THREE.Mesh(new THREE.SphereGeometry(2.1, 10, 8), cloudMat);
+      const s2 = new THREE.Mesh(new THREE.SphereGeometry(1.5, 10, 8), cloudMat); s2.position.set(1.7, -0.2, 0);
+      const s3 = new THREE.Mesh(new THREE.SphereGeometry(1.4, 10, 8), cloudMat); s3.position.set(-1.6, -0.25, 0);
+      cg.add(s1, s2, s3);
+      cg.position.set((Math.random() - 0.5) * 65, 14 + Math.random() * 8, -i * 16 - 10);
+      scene.add(cg);
+      clouds3D.push(cg);
     }
 
-    // 3D Spinning Golden Star Coins hovering in arcs along the 3D road!
+    const pGeo = new THREE.SphereGeometry(0.18, 6, 6);
+    const pMat = new THREE.MeshBasicMaterial({ color: q.lanternHex, transparent: true, opacity: 0.85 });
+    for (let i = 0; i < 40; i++) {
+      const pt = new THREE.Mesh(pGeo, pMat);
+      pt.position.set((Math.random() - 0.5) * 26, 0.8 + Math.random() * 9, -Math.random() * Math.abs(finaleZ));
+      scene.add(pt);
+      ambientParticles.push({ mesh: pt, vy: q.propStyle === 'snow_icicles' ? -0.04 : 0.025, phase: Math.random() * 6.28 });
+    }
+
+    // Spinning 3D Golden Star Coins along the road
     starCoins3D = [];
-    const starMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.35, metalness: 0.4, roughness: 0.25 });
-    [-22, -64, -104, -138].forEach((cz) => {
-      for (let k = -2; k <= 2; k++) {
-        const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), starMat);
-        star.position.set(0, 2.3 + (2 - Math.abs(k)) * 0.65, cz + k * 2.2);
-        scene.add(star);
-        starCoins3D.push({ mesh: star, got: false });
-      }
+    const starGeo = new THREE.OctahedronGeometry(0.62, 0);
+    const starMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.35, metalness: 0.5, roughness: 0.2 });
+    const coinZs = [-10, -19, -29, -58, -69, -76, -99, -108, -135, -142];
+    coinZs.forEach((cz, idx) => {
+      const coin = new THREE.Mesh(starGeo, starMat);
+      coin.position.set(0, idx % 3 === 1 ? 3.2 : 1.5, cz);
+      scene.add(coin);
+      starCoins3D.push({ mesh: coin, got: false });
     });
 
-    // 3D Standing Family & Pikachu NPCs along the road!
+    // Story NPCs along the road
     npcGroups = [];
     npcSpoken = new Set();
-    q.npcs.forEach((n, idx) => {
+    q.npcs.forEach((n) => {
       const g = makeCharacter3D(n.img, n.h);
       g.position.set(n.x, 0, n.z);
-      g.userData.npcIdx = idx;
       g.userData.greetUntil = 0;
       scene.add(g);
       npcGroups.push(g);
     });
 
-    // === 3 PHYSICAL 3D OBSTACLES ===
-    const p0 = makeProblem('add');
-    const p1 = makeProblem('add');
-    const p2 = makeProblem('sub');
-
-    // Obstacle 0: 3D Broken Bridge over the 3D River (z = -43..-55)
-    const bridgePlanks = [];
-    for (let i = 0; i < p0.target; i++) {
-      const pz = -44.2 - (i / Math.max(1, p0.target - 1)) * 9.6;
-      const plank = new THREE.Mesh(
-        new THREE.BoxGeometry(5.6, 0.35, 1.3),
-        new THREE.MeshStandardMaterial({
-          color: qid === 'unicorn' ? 0xf472b6 : 0x34d399,
-          transparent: true,
-          opacity: 0.22,
-          roughness: 0.3,
-        })
-      );
-      plank.position.set(0, 0.14, pz);
-      scene.add(plank);
-      bridgePlanks.push(plank);
-    }
-
-    // Obstacle 1: 3D Baby Dragon / Giant 3D Rolling Boulder + Trixie at z = -88
-    const blockerGroup = new THREE.Group();
-    const guestSprite = makeCharacter3D(q.guestImg, 3.8);
-    blockerGroup.add(guestSprite);
-    if (qid === 'dino') {
-      const boulder = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(2.1, 1),
-        new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.95 })
-      );
-      boulder.position.set(0, 2.0, 1.2);
-      blockerGroup.add(boulder);
-    }
-    blockerGroup.position.set(0, 0, -88);
-    scene.add(blockerGroup);
-
-    // Obstacle 2: Giant 3D Hinged Double Castle Gate at z = -124!
-    const gateGroup = new THREE.Group();
-    const doorMat = new THREE.MeshStandardMaterial({ color: qid === 'unicorn' ? 0xec4899 : 0x059669, roughness: 0.35 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.5, roughness: 0.3 });
-    const leftPivot = new THREE.Group();
-    leftPivot.position.set(-3.4, 0, 0);
-    const leftDoor = new THREE.Mesh(new THREE.BoxGeometry(3.3, 5.2, 0.4), doorMat);
-    leftDoor.position.set(1.65, 2.6, 0);
-    leftPivot.add(leftDoor);
-    const rightPivot = new THREE.Group();
-    rightPivot.position.set(3.4, 0, 0);
-    const rightDoor = new THREE.Mesh(new THREE.BoxGeometry(3.3, 5.2, 0.4), doorMat);
-    rightDoor.position.set(-1.65, 2.6, 0);
-    rightPivot.add(rightDoor);
-    [-3.7, 3.7].forEach((px) => {
-      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 6.2, 12), trimMat);
-      pillar.position.set(px, 3.1, 0);
-      gateGroup.add(pillar);
-    });
-    gateGroup.add(leftPivot, rightPivot);
-    gateGroup.position.set(0, 0, -124);
-    scene.add(gateGroup);
-
-    // Rescuable Friends standing just past each 3D obstacle!
+    // Rescuable Friends + 3 Unique Modular 3D Setpieces for this quest!
+    babyShark3D = null;
+    const stageZs = [-49, -88, -124];
     const rescueMeshes = q.rescues.map((r, i) => {
       const g = makeCharacter3D(r.img, r.h);
-      const rz = i === 0 ? -58 : i === 1 ? -94 : -130;
-      g.position.set(1.8, 0, rz);
+      g.position.set(1.8, 0, stageZs[i] - 7);
       scene.add(g);
       return g;
     });
 
-    const sk = activeStory().key;
-    obstacles = [
-      { idx: 0, kind: 'bridge', stopZ: -40.5, z: -49, prob: p0, placed: 0, cleared: false, clearAnim: 0, planks: bridgePlanks, rescueMesh: rescueMeshes[0], afterClip: `narr_${sk}_after_1` },
-      { idx: 1, kind: 'blocker', stopZ: -81.5, z: -88, prob: p1, placed: 0, cleared: false, clearAnim: 0, mesh: blockerGroup, rescueMesh: rescueMeshes[1], afterClip: `narr_${sk}_after_2` },
-      { idx: 2, kind: 'gate', stopZ: -117.5, z: -124, prob: p2, placed: 0, cleared: false, clearAnim: 0, leftPivot, rightPivot, rescueMesh: rescueMeshes[2], afterClip: `narr_${sk}_after_3` },
-    ];
+    obstacles = q.stages.map((st, idx) => {
+      const prob = makeProblem(st.op);
+      const ob = buildStageSetpiece3D(st, stageZs[idx], prob, idx, rescueMeshes[idx]);
+      ob.afterClip = `fq_${q.id}_after_${idx + 1}`;
+      return ob;
+    });
 
-    // Gradually longer quests: add bonus 3D gates & star arcs as Naomi & Nina complete more quests!
+    // Bonus progressively longer gates for experienced players!
     for (let ex = 0; ex < extraStages; ex++) {
       const gz = -158 - ex * 36;
-      const pEx = makeProblem('sub');
-      const gGrp = new THREE.Group();
-      const lPiv = new THREE.Group(); lPiv.position.set(-3.4, 0, 0);
-      const lD = new THREE.Mesh(new THREE.BoxGeometry(3.3, 5.2, 0.4), doorMat); lD.position.set(1.65, 2.6, 0); lPiv.add(lD);
-      const rPiv = new THREE.Group(); rPiv.position.set(3.4, 0, 0);
-      const rD = new THREE.Mesh(new THREE.BoxGeometry(3.3, 5.2, 0.4), doorMat); rD.position.set(-1.65, 2.6, 0); rPiv.add(rD);
-      [-3.7, 3.7].forEach((px) => {
-        const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 6.2, 12), trimMat);
-        pil.position.set(px, 3.1, 0); gGrp.add(pil);
-      });
-      gGrp.add(lPiv, rPiv);
-      gGrp.position.set(0, 0, gz);
-      scene.add(gGrp);
+      const bonusStage = { kind: 'gate', op: 'sub', icon: '⭐', subIcon: '✨', colorHex: q.curbHex };
       const bonusFriend = makeCharacter3D(ex === 0 ? 'assets/img/mascot_pikachu.png' : 'assets/img/mascot_skye.png', 2.1);
       bonusFriend.position.set(1.8, 0, gz - 6);
       scene.add(bonusFriend);
-      obstacles.push({
-        idx: 2, kind: 'gate', bonus: true, stopZ: gz + 6.5, z: gz, prob: pEx, placed: 0, cleared: false, clearAnim: 0,
-        leftPivot: lPiv, rightPivot: rPiv, rescueMesh: bonusFriend, afterClip: `narr_${sk}_after_3`,
-      });
+      const ob = buildStageSetpiece3D(bonusStage, gz, makeProblem('sub'), 2, bonusFriend);
+      ob.bonus = true;
+      ob.afterClip = `fq_${q.id}_after_3`;
+      obstacles.push(ob);
     }
 
-    // 3D Finale Giant Rotating Golden Chest / Golden Dino Egg at finaleZ!
-    finaleMesh = new THREE.Mesh(
-      qid === 'unicorn' ? new THREE.BoxGeometry(2.8, 2.2, 2.2) : new THREE.SphereGeometry(1.8, 20, 16),
-      new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.3, metalness: 0.5, roughness: 0.25 })
-    );
-    if (qid === 'dino') finaleMesh.scale.set(1, 1.35, 1);
-    finaleMesh.position.set(0, 1.8, finaleZ);
+    // Custom 3D Finale Prop unique to this quest!
+    finaleMesh = buildFinaleProp3D(q.finaleKind);
+    finaleMesh.position.set(0, 2.0, finaleZ);
     scene.add(finaleMesh);
 
-    // 3D Tap Ring on ground
+    // 3D Tap Ring
     tapRing = new THREE.Mesh(
       new THREE.RingGeometry(0.45, 0.72, 24),
       new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0 })
@@ -677,7 +990,7 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     tapRing.position.y = 0.17;
     scene.add(tapRing);
 
-    // 3D Player Hero!
+    // 3D Player Hero
     heroTexIdle = loadTex(q.heroIdle);
     heroTexHappy = loadTex(q.heroHappy);
     heroGroup = makeCharacter3D(q.heroIdle, 3.1);
@@ -699,37 +1012,21 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     finaleOpened = false;
     puzzleHud.style.display = 'none';
 
-    // 3D Animated Intro Cutscene Actors (Dragon stealing 3D Crown / 3D Golden Egg rolling away!)
+    // Opening 3D cutscene prop floating/bouncing magically down the road (in sync with every story!)
     introT = 0;
     finaleOrbitT = 0;
-    if (qid === 'unicorn') {
-      introActor = makeCharacter3D('assets/img/mascot_dragon.png', 2.8);
-      introActor.position.set(-10, 6, -2);
-      scene.add(introActor);
-      introProp = new THREE.Mesh(
-        new THREE.TorusGeometry(0.55, 0.16, 10, 20),
-        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.4, metalness: 0.6, roughness: 0.2 })
-      );
-      introProp.rotation.x = Math.PI / 2;
-      introProp.position.set(0, 3.3, 0);
-      scene.add(introProp);
-    } else {
-      introActor = null;
-      introProp = new THREE.Mesh(
-        new THREE.SphereGeometry(0.9, 16, 14),
-        new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.35, metalness: 0.4, roughness: 0.25 })
-      );
-      introProp.scale.set(1, 1.35, 1);
-      introProp.position.set(0.9, 1.2, -3.5);
-      scene.add(introProp);
-    }
+    introActor = null;
+    introProp = buildFinaleProp3D(q.finaleKind);
+    introProp.scale.set(0.55, 0.55, 0.55);
+    introProp.position.set(0, 3.2, -2);
+    scene.add(introProp);
 
     updateBag();
     updateMinimap();
-    const introClip = `narr_${sk}_intro`;
+    const introClip = `fq_${q.id}_intro`;
     lastSpoken = introClip;
-    showSpeaker(q.heroIdle, 18000);
-    playSfx('hop', state.settings.soundEnabled, { themeId: qid });
+    showSpeaker(q.starImg, 18000);
+    playSfx('hop', state.settings.soundEnabled, { themeId: q.realm });
     speak('', {
       enabled: state.settings.speechEnabled,
       clipId: introClip,
@@ -754,10 +1051,11 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
 
   function doSuperJump() {
     if (heroJumpY > 0.15) return;
+    const q = activeQ();
     heroJumpVy = 0.42;
     heroHappyUntil = performance.now() + 750;
     spawn3DConfetti(heroX, 0.6, heroZ, 12);
-    playSfx('hop', state.settings.soundEnabled, { themeId: qid });
+    playSfx('hop', state.settings.soundEnabled, { themeId: q.realm });
     if (storyPhase === 'walking') {
       targetZ = Math.max(getMinAllowedZ(), Math.min(targetZ, heroZ - 6));
     }
@@ -768,23 +1066,24 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
       puzzleHud.style.display = 'none';
       return;
     }
-    const q = QUEST_3D[qid];
+    const q = activeQ();
     puzzleHud.style.display = 'flex';
-    const eq = ob.kind === 'gate'
+    const isSub = ob.stage.op === 'sub';
+    const eq = isSub
       ? `${ob.prob.a} − ${ob.prob.b} = ?`
       : `${ob.prob.a} + ${ob.prob.b} = ${ob.placed > 0 ? ob.placed : '?'}`;
-    const st = activeStory();
-    const itemIcon = ob.kind === 'bridge' ? st.stone : ob.kind === 'blocker' ? st.treat : (ob.bonus ? '⭐' : st.lock);
-    const subIcon = ob.bonus ? '✨' : st.openLock;
-    const dots = ob.kind === 'gate'
+    const itemIcon = ob.stage.icon;
+    const subIcon = ob.stage.subIcon || '✨';
+    const dots = isSub
       ? `${itemIcon.repeat(Math.min(ob.prob.a, 10))} − ${subIcon.repeat(Math.min(ob.prob.b, 8))}`
       : `${itemIcon.repeat(Math.min(ob.prob.a, 8))} + ${itemIcon.repeat(Math.min(ob.prob.b, 8))}`;
 
-    const btnsHtml = ob.kind === 'gate'
+    const btnIcon = ob.kind === 'gate' ? '🔑' : itemIcon;
+    const btnsHtml = isSub
       ? ob.prob.keys
-          .map((v) => `<button type="button" class="q3-tok-btn q3-key-btn" data-val="${v}">🔑 ${v}</button>`)
+          .map((v) => `<button type="button" class="q3-tok-btn q3-key-btn" data-val="${v}">${btnIcon} ${v}</button>`)
           .join('')
-      : `<button type="button" class="q3-tok-btn q3-add-btn" id="q3-place-one">${ob.kind === 'bridge' ? st.stone : st.treat} +1</button>`;
+      : `<button type="button" class="q3-tok-btn q3-add-btn" id="q3-place-one">${itemIcon} +1</button>`;
 
     puzzleHud.innerHTML = `
       <div class="q3-eq-row">
@@ -794,7 +1093,7 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
       <div class="q3-btn-row">${btnsHtml}</div>
     `;
 
-    if (ob.kind === 'gate') {
+    if (isSub) {
       puzzleHud.querySelectorAll('.q3-key-btn').forEach((btn) => {
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
@@ -804,8 +1103,8 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
           } else {
             btn.disabled = true;
             btn.style.opacity = '0.35';
-            playSfx('tryagain', state.settings.soundEnabled, { themeId: qid });
-            speak(String(val), { enabled: state.settings.speechEnabled, character: qid });
+            playSfx('tryagain', state.settings.soundEnabled, { themeId: q.realm });
+            speak(String(val), { enabled: state.settings.speechEnabled, character: q.realm });
           }
         });
       });
@@ -815,13 +1114,13 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
         if (ob.cleared) return;
         const idx = ob.placed;
         ob.placed += 1;
-        if (ob.kind === 'bridge' && ob.planks[idx]) {
+        if (ob.planks && ob.planks[idx]) {
           ob.planks[idx].material.opacity = 1.0;
-          ob.planks[idx].scale.set(1.08, 1.4, 1.08);
+          ob.planks[idx].scale.set(1.12, 1.35, 1.12);
         }
-        spawn3DConfetti(0, 1.2, ob.z, 14);
-        playSfx(ob.kind === 'blocker' ? 'chomp' : 'count', state.settings.soundEnabled, { step: idx, themeId: qid });
-        speak(String(idx + 1), { enabled: state.settings.speechEnabled, character: qid, isCount: true });
+        spawn3DConfetti(0, 1.4, ob.z, 16);
+        playSfx(ob.kind === 'feed_friend' ? 'chomp' : 'count', state.settings.soundEnabled, { step: idx, themeId: q.realm });
+        speak(String(idx + 1), { enabled: state.settings.speechEnabled, character: q.realm, isCount: true });
         if (ob.placed >= ob.prob.target) {
           clearObstacle3D(ob);
         } else {
@@ -832,7 +1131,7 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
   }
 
   function clearObstacle3D(ob) {
-    const q = QUEST_3D[qid];
+    const q = activeQ();
     ob.cleared = true;
     activeObstacle = null;
     puzzleHud.style.display = 'none';
@@ -842,15 +1141,15 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     onSave();
     starsEl.textContent = `⭐ ${profile.stars}`;
 
-    const r = q.rescues[ob.idx];
+    const r = q.rescues[Math.min(ob.idx, q.rescues.length - 1)];
     bagItems[ob.idx] = r.item;
     updateBag();
     squad.push(ob.rescueMesh);
 
     spawn3DConfetti(0, 2.2, ob.z, 55);
-    playSfx('correct', state.settings.soundEnabled, { themeId: qid });
+    playSfx('correct', state.settings.soundEnabled, { themeId: q.realm });
     playAnimalSound(r.animal, state.settings.soundEnabled);
-    if (onCelebrate) onCelebrate(qid);
+    if (onCelebrate) onCelebrate(q.realm);
 
     const myGen = worldBuildGen;
     storyPhase = 'dialogue';
@@ -875,46 +1174,50 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
       }
     }, 450);
 
-    // Triumphantly march across the newly opened 3D path while the narrator tells the next beat!
     setTimeout(() => {
       if (!destroyed && myGen === worldBuildGen) targetZ = Math.max(getMinAllowedZ(), ob.z - 6);
     }, 650);
   }
 
   function openFinale3D() {
-    const q = QUEST_3D[qid];
+    const q = activeQ();
     finaleOpened = true;
     storyPhase = 'finale_party';
     heroHappyUntil = performance.now() + 12000;
     profile.stars += 5;
     profile.totalSolved += 1;
     profile.questsCompleted = (profile.questsCompleted || 0) + 1;
+    if (!profile.completedQuests.includes(q.id)) profile.completedQuests.push(q.id);
     onSave();
     starsEl.textContent = `⭐ ${profile.stars}`;
-    spawn3DConfetti(0, 3.0, finaleZ, 90);
-    playSfx('levelup', state.settings.soundEnabled, { themeId: qid });
+    spawn3DConfetti(0, 3.0, finaleZ, 95);
+    playSfx('levelup', state.settings.soundEnabled, { themeId: q.realm });
     playAnimalSound(q.heroAnimal, state.settings.soundEnabled);
-    const finClip = `narr_${activeStory().key}_finale`;
+    const finClip = `fq_${q.id}_finale`;
     lastSpoken = finClip;
-    showSpeaker(q.heroHappy, 9000);
+    showSpeaker(q.heroHappy, 12000);
     speak('', { enabled: state.settings.speechEnabled, clipId: finClip });
-    if (onCelebrate) onCelebrate(qid);
+    if (onCelebrate) onCelebrate(q.realm);
 
-    // Spawn full family & Pikachu dancing in a 3D celebration semicircle!
     const cast = [
       { img: 'assets/img/fullbody_mom.png', h: 3.4 },
       { img: 'assets/img/fullbody_dad.png', h: 3.6 },
       { img: 'assets/img/fullbody_helen.png', h: 3.3 },
+      { img: 'assets/img/fullbody_sasha1.png', h: 3.5 },
+      { img: q.realm === 'dino' ? 'assets/img/unicorn_mascot.png' : 'assets/img/trex_mascot.png', h: 2.5 },
       { img: 'assets/img/mascot_pikachu.png', h: 2.1 },
+      { img: 'assets/img/mascot_babyshark.png', h: 2.2 },
       { img: 'assets/img/mascot_skye.png', h: 2.0 },
       { img: 'assets/img/mascot_chase.png', h: 2.1 },
       { img: 'assets/img/cutout_family_tsocha_jump.png', h: 1.9 },
       { img: 'assets/img/cutout_family_billi_party.png', h: 1.9 },
+      { img: 'assets/img/cutout_family_chaser.png', h: 1.9 },
+      { img: 'assets/img/cutout_family_lusi.png', h: 1.9 },
     ];
     cast.forEach((c, idx) => {
-      const ang = -Math.PI * 0.78 + (idx / (cast.length - 1)) * Math.PI * 0.56;
+      const ang = -Math.PI * 0.92 + (idx / (cast.length - 1)) * Math.PI * 0.84;
       const g = makeCharacter3D(c.img, c.h);
-      g.position.set(Math.cos(ang) * 5.2, 0, finaleZ + Math.sin(ang) * 4.0);
+      g.position.set(Math.cos(ang) * 6.4, 0, finaleZ + Math.sin(ang) * 4.8);
       scene.add(g);
       partyGroups.push(g);
     });
@@ -922,71 +1225,61 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     puzzleHud.style.display = 'flex';
     puzzleHud.innerHTML = `
       <div class="q3-btn-row">
-        <button type="button" class="q3-tok-btn" id="q3-replay">🔁</button>
-        <button type="button" class="q3-tok-btn" id="q3-other">${qid === 'unicorn' ? '🦖' : '🦄'}</button>
+        <button type="button" class="q3-tok-btn" id="q3-next-quest">➡️ 📖</button>
+        <button type="button" class="q3-tok-btn" id="q3-pick-any">📚</button>
         <button type="button" class="q3-tok-btn" id="q3-home">🏠</button>
       </div>
     `;
-    puzzleHud.querySelector('#q3-replay').addEventListener('click', () => {
-      storyIdx[qid] = (storyIdx[qid] + 1) % FAIRYTALE_STORIES[qid].length;
+    puzzleHud.querySelector('#q3-next-quest').addEventListener('click', () => {
+      currentQuestIndex = (currentQuestIndex + 1) % QUESTS_10.length;
       build3DWorld();
     });
-    puzzleHud.querySelector('#q3-other').addEventListener('click', () => {
-      qid = qid === 'unicorn' ? 'dino' : 'unicorn';
-      switchBtn.textContent = qid === 'unicorn' ? '🦖' : '🦄';
-      build3DWorld();
+    puzzleHud.querySelector('#q3-pick-any').addEventListener('click', () => {
+      renderQuestPicker();
+      pickerEl.style.display = 'flex';
     });
     puzzleHud.querySelector('#q3-home').addEventListener('click', () => cleanupAndBack());
   }
 
-  // === 3D RAYCASTING TAP-TO-WALK & INTERACT ===
+  // === 3D INTERACTION ===
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
 
   renderer.domElement.addEventListener('pointerdown', (e) => {
+    const q = activeQ();
     const rect = renderer.domElement.getBoundingClientRect();
     pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
 
-    // 1. Check Baby Shark tap in 3D river!
     if (babyShark3D && raycaster.intersectObject(babyShark3D, true).length > 0) {
       sharkJumpUntil = performance.now() + 1400;
-      spawn3DConfetti(babyShark3D.position.x, 1.5, -49, 20);
-      playSfx('pop', state.settings.soundEnabled, { themeId: qid });
+      spawn3DConfetti(babyShark3D.position.x, 1.5, babyShark3D.position.z, 20);
+      playSfx('pop', state.settings.soundEnabled, { themeId: q.realm });
       speak('', { enabled: state.settings.speechEnabled, clipId: 'fam_babyshark' });
       return;
     }
 
-    // 2. Check Finale 3D Chest / Dino Egg tap!
-    if (!finaleOpened && finaleMesh && raycaster.intersectObject(finaleMesh, false).length > 0) {
-      if (Math.abs(heroZ - (finaleZ + 4)) > 10) {
-        targetZ = Math.max(getMinAllowedZ(), finaleZ + 6);
-        return;
-      }
+    if (!finaleOpened && finaleMesh && raycaster.intersectObject(finaleMesh, true).length > 0) {
+      if (Math.abs(heroZ - (finaleZ + 4)) > 10) return;
       finaleTaps += 1;
-      spawn3DConfetti(0, 2.2, finaleZ, 24);
-      playSfx('crack', state.settings.soundEnabled, { step: finaleTaps, themeId: qid });
+      spawn3DConfetti(0, 2.2, finaleZ, 26);
+      playSfx('crack', state.settings.soundEnabled, { step: finaleTaps, themeId: q.realm });
+      finaleMesh.scale.multiplyScalar(1.12);
       if (finaleTaps >= 3) openFinale3D();
       return;
     }
 
-    // 3. Check 3D Family & Pikachu NPC taps!
-    const q = QUEST_3D[qid];
     for (let i = 0; i < npcGroups.length; i++) {
       if (raycaster.intersectObject(npcGroups[i], true).length > 0) {
         const n = q.npcs[i];
         npcGroups[i].userData.greetUntil = performance.now() + 2400;
-        npcSpoken.add(i);
-        lastSpoken = n.clip;
         playAnimalSound(n.animal, state.settings.soundEnabled);
-        speak('', { enabled: state.settings.speechEnabled, clipId: n.clip });
         spawn3DConfetti(n.x, 2.4, n.z, 18);
         return;
       }
     }
 
-    // 4. Raycast onto 3D ground -> playful left/right steer + sparkle ring (story still evolves itself!)
     const hits = raycaster.intersectObject(groundMesh, false);
     if (hits.length > 0) {
       const pt = hits[0].point;
@@ -994,13 +1287,23 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
       tapRing.position.set(targetX, 0.18, Math.min(2, Math.max(getMinAllowedZ(), pt.z)));
       tapRing.material.opacity = 0.95;
       tapRing.scale.set(0.6, 0.6, 0.6);
-      playSfx('tap', state.settings.soundEnabled, { themeId: qid });
+      playSfx('tap', state.settings.soundEnabled, { themeId: q.realm });
     }
   });
 
   root.querySelector('#q3-jump').addEventListener('click', (e) => {
     e.stopPropagation();
     doSuperJump();
+  });
+
+  root.querySelector('#q3-open-picker').addEventListener('click', () => {
+    renderQuestPicker();
+    pickerEl.style.display = 'flex';
+    playSfx('tap', state.settings.soundEnabled);
+  });
+  root.querySelector('#q3-picker-close').addEventListener('click', () => {
+    pickerEl.style.display = 'none';
+    playSfx('tap', state.settings.soundEnabled);
   });
 
   const onResize = () => {
@@ -1022,26 +1325,13 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
   }
 
   root.querySelector('#q3-back').addEventListener('click', cleanupAndBack);
-  root.querySelector('#q3-story-next').addEventListener('click', () => {
-    stopSpeaking();
-    playSfx('tap', state.settings.soundEnabled);
-    storyIdx[qid] = (storyIdx[qid] + 1) % FAIRYTALE_STORIES[qid].length;
-    build3DWorld();
-  });
-  switchBtn.addEventListener('click', () => {
-    stopSpeaking();
-    playSfx('tap', state.settings.soundEnabled);
-    qid = qid === 'unicorn' ? 'dino' : 'unicorn';
-    switchBtn.textContent = qid === 'unicorn' ? '🦖' : '🦄';
-    build3DWorld();
-  });
   root.querySelector('#q3-hear').addEventListener('click', () => {
-    const q = QUEST_3D[qid];
+    const q = activeQ();
     if (activeObstacle !== null) {
-      showSpeaker(q.heroIdle, 6500);
+      showSpeaker(q.starImg, 8000);
       speak('', { enabled: state.settings.speechEnabled, clipIds: getObstacleQuestionClips(obstacles[activeObstacle]) });
     } else if (lastSpoken) {
-      showSpeaker(q.heroIdle, 6000);
+      showSpeaker(q.starImg, 8000);
       speak('', { enabled: state.settings.speechEnabled, clipId: lastSpoken });
     }
   });
@@ -1050,9 +1340,8 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
 
   function animate(now) {
     if (destroyed) return;
-    const q = QUEST_3D[qid];
+    const q = activeQ();
 
-    // Auto-evolving fairytale journey: hero trots forward automatically until a story beat or math question!
     if (storyPhase === 'walking') {
       const minZ = getMinAllowedZ();
       targetZ = Math.max(minZ, heroZ - 5);
@@ -1063,7 +1352,6 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
       }
     }
 
-    // Hero 3D movement + Super Jump gravity
     const dx = targetX - heroX;
     const dz = targetZ - heroZ;
     const dist = Math.hypot(dx, dz);
@@ -1091,7 +1379,6 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     }
     heroGroup.userData.shadow.position.y = 0.04 - (stepHop + heroJumpY);
 
-    // Smooth 3D Chase Camera (or Orbiting Cinematic Camera during Finale Party!)
     if (finaleOpened) {
       finaleOrbitT += 0.012;
       camera.position.x += (Math.sin(finaleOrbitT) * 11 - camera.position.x) * 0.05;
@@ -1099,39 +1386,34 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
       camera.position.z += (finaleZ + Math.cos(finaleOrbitT) * 11 - camera.position.z) * 0.05;
       camera.lookAt(0, 2.1, finaleZ);
     } else {
-      const desiredCamX = heroX * 0.55;
-      const desiredCamY = 5.6 + heroJumpY * 0.35;
-      const desiredCamZ = heroZ + 10.2;
-      camera.position.x += (desiredCamX - camera.position.x) * 0.08;
-      camera.position.y += (desiredCamY - camera.position.y) * 0.08;
-      camera.position.z += (desiredCamZ - camera.position.z) * 0.09;
+      camera.position.x += (heroX * 0.55 - camera.position.x) * 0.08;
+      camera.position.y += (5.6 + heroJumpY * 0.35 - camera.position.y) * 0.08;
+      camera.position.z += (heroZ + 10.2 - camera.position.z) * 0.09;
       camera.lookAt(heroX * 0.4, 1.9, heroZ - 8);
     }
 
-    // Animate 3D Opening Story Cutscene (Dragon swoops in & grabs 3D Crown / 3D Egg rolls down road!)
+    // Opening 3D cutscene animation
     if (introT < 1 && introProp) {
       introT += 0.0055;
-      if (qid === 'unicorn' && introActor) {
+      if (introActor) {
         if (introT < 0.35) {
           const p = introT / 0.35;
-          introActor.position.set(-10 + p * 10, 6 - p * 2.2, -2 + p * 2);
+          introActor.position.set(-9 + p * 9, 5.5 - p * 2.0, -2);
         } else {
           const p = (introT - 0.35) / 0.65;
-          introActor.position.set(Math.sin(p * Math.PI * 2) * 2.2, 3.8 + p * 4.5, -p * 52);
+          introActor.position.set(Math.sin(p * Math.PI * 2) * 2.2, 3.6 + p * 4.5, -2 - p * 52);
           introProp.position.set(introActor.position.x, introActor.position.y - 0.5, introActor.position.z);
-          introProp.rotation.z += 0.1;
-          if (Math.random() < 0.25) spawn3DConfetti(introProp.position.x, introProp.position.y, introProp.position.z, 2);
+          introProp.rotation.y += 0.1;
         }
         if (introT >= 1) { introActor.visible = false; introProp.visible = false; }
       } else {
-        const p = Math.max(0, (introT - 0.15) / 0.85);
-        introProp.position.set(Math.sin(p * Math.PI * 3) * 1.1, 1.2 + Math.abs(Math.sin(p * Math.PI * 8)) * 1.3, -3.5 - p * 44);
-        introProp.rotation.x -= 0.18;
+        const p = Math.max(0, (introT - 0.12) / 0.88);
+        introProp.position.set(Math.sin(p * Math.PI * 3) * 1.1, 1.4 + Math.abs(Math.sin(p * Math.PI * 8)) * 1.4, -2 - p * 48);
+        introProp.rotation.y += 0.12;
         if (introT >= 1) introProp.visible = false;
       }
     }
 
-    // Growing 3D Rescue Squad following Hero in 3D!
     squad.forEach((m, idx) => {
       const wx = heroX + (idx % 2 === 0 ? -1.8 : 1.8);
       const wz = heroZ + 3.0 + idx * 2.2;
@@ -1140,7 +1422,6 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
       m.position.y = moving ? Math.abs(Math.sin(walkPhase - idx)) * 0.35 : 0;
     });
 
-    // Spin & collect 3D Golden Star Coins!
     for (const c of starCoins3D) {
       if (c.got) continue;
       c.mesh.rotation.y += 0.045;
@@ -1151,25 +1432,29 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
         onSave();
         starsEl.textContent = `⭐ ${profile.stars}`;
         spawn3DConfetti(c.mesh.position.x, c.mesh.position.y, c.mesh.position.z, 14);
-        playSfx('count', state.settings.soundEnabled, { step: profile.stars % 10, themeId: qid });
+        playSfx('count', state.settings.soundEnabled, { step: profile.stars % 10, themeId: q.realm });
       }
     }
 
-    // Drift 3D clouds
     clouds3D.forEach((cl, i) => {
       cl.position.x += (i % 2 === 0 ? 0.015 : -0.012);
       if (cl.position.x > 45) cl.position.x = -45;
       if (cl.position.x < -45) cl.position.x = 45;
     });
 
-    // Animate Baby Shark swimming in the 3D river!
+    ambientParticles.forEach((ap) => {
+      ap.mesh.position.y += ap.vy;
+      ap.mesh.position.x += Math.sin(now / 700 + ap.phase) * 0.012;
+      if (ap.mesh.position.y > 10) ap.mesh.position.y = 0.8;
+      if (ap.mesh.position.y < 0.5) ap.mesh.position.y = 9.5;
+    });
+
     if (babyShark3D) {
       const jumping = now < sharkJumpUntil;
       babyShark3D.position.x = Math.sin(now / 900) * 6.5;
       babyShark3D.position.y = 0.2 + Math.sin(now / 260) * 0.18 + (jumping ? Math.abs(Math.sin(now / 140)) * 2.6 : 0);
     }
 
-    // Auto-greet nearby 3D NPCs: brief story pause while they speak, then automatically keep journeying!
     q.npcs.forEach((n, idx) => {
       const g = npcGroups[idx];
       if (storyPhase === 'walking' && !npcSpoken.has(idx) && Math.abs(heroZ - n.z) < 4.6) {
@@ -1195,16 +1480,13 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
           },
         });
         spawn3DConfetti(n.x, 2.4, n.z, 18);
-        if (n.joins && !squad.includes(g)) {
-          squad.push(g);
-        }
+        if (n.joins && !squad.includes(g)) squad.push(g);
       }
       if (!squad.includes(g)) {
         g.position.y = now < g.userData.greetUntil ? Math.abs(Math.sin(now / 140)) * 0.85 : 0;
       }
     });
 
-    // Check active 3D Obstacle proximity — the ONLY place the quest waits for the player to solve a question!
     let foundOb = null;
     for (const ob of obstacles) {
       if (!ob.cleared && Math.abs(heroZ - ob.stopZ) < 2.2) {
@@ -1217,7 +1499,7 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
           renderPuzzleHud(ob);
           setTimeout(() => {
             if (!destroyed && activeObstacle === ob.idx && !ob.cleared) {
-              showSpeaker(q.heroIdle, 10000);
+              showSpeaker(q.starImg, 12000);
               speak('', { enabled: state.settings.speechEnabled, clipIds: qClips });
             }
           }, 350);
@@ -1230,36 +1512,38 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
       puzzleHud.style.display = 'none';
     }
 
-    // Animate 3D Obstacle Clearing (Dragon flies up / Boulder rolls away / 3D Hinged Doors swing open!)
+    // Animate 3D Setpiece Clearing across all 6 mechanics!
     for (const ob of obstacles) {
       if (ob.cleared && ob.clearAnim < 1) {
         ob.clearAnim = Math.min(1, ob.clearAnim + 0.025);
-        if (ob.kind === 'blocker') {
-          if (qid === 'unicorn') ob.mesh.position.y = ob.clearAnim * 18;
-          else { ob.mesh.position.x = ob.clearAnim * 18; ob.mesh.rotation.z = -ob.clearAnim * Math.PI * 2; }
-        } else if (ob.kind === 'gate') {
+        if (ob.kind === 'gate') {
           ob.leftPivot.rotation.y = -ob.clearAnim * (Math.PI * 0.62);
           ob.rightPivot.rotation.y = ob.clearAnim * (Math.PI * 0.62);
+        } else if (ob.kind === 'feed_friend') {
+          ob.mesh.position.x = ob.clearAnim * 4.6;
+          ob.mesh.position.y = Math.sin(ob.clearAnim * Math.PI) * 1.4;
+        } else if (ob.kind === 'clear_blocker') {
+          ob.mesh.position.y = ob.clearAnim * 18;
+          ob.mesh.rotation.y = ob.clearAnim * Math.PI * 2;
+        } else if (ob.kind === 'magic_cauldron' || ob.kind === 'tower_stairs') {
+          ob.mesh.position.x = ob.clearAnim * 5.2;
         }
       }
     }
 
-    // Finale 3D Chest / Egg spin + Party dance
     if (finaleMesh) {
       finaleMesh.rotation.y += finaleOpened ? 0.08 : 0.025;
-      finaleMesh.position.y = 1.8 + Math.sin(now / 260) * 0.25;
+      finaleMesh.position.y = 2.0 + Math.sin(now / 260) * 0.25;
     }
     partyGroups.forEach((pg, i) => {
       pg.position.y = Math.abs(Math.sin(now / 220 + i)) * 0.9;
     });
 
-    // Tap ring fade
     if (tapRing && tapRing.material.opacity > 0.01) {
       tapRing.material.opacity -= 0.03;
       tapRing.scale.multiplyScalar(1.03);
     }
 
-    // 3D Confetti physics
     for (let i = confetti3D.length - 1; i >= 0; i--) {
       const c = confetti3D[i];
       c.mesh.position.x += c.vx;
@@ -1276,7 +1560,6 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     }
 
     if (now - lastMiniAt > 120) { lastMiniAt = now; updateMinimap(); }
-
     renderer.render(scene, camera);
     rafId = requestAnimationFrame(animate);
   }
