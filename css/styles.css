@@ -2971,8 +2971,8 @@ html, body {
 }
 
 .toy-pill {
-  font-size: 1.3rem !important;
-  padding: 8px 13px !important;
+  font-size: 1.25rem !important;
+  padding: 8px 11px !important;
   border-radius: 999px !important;
   background: rgba(255, 255, 255, 0.94) !important;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16) !important;
@@ -3310,12 +3310,12 @@ html, body {
 .quest-minimap-pill {
   display: inline-flex;
   align-items: center;
-  padding: 8px 14px;
+  padding: 8px 12px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.92);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.16);
   pointer-events: auto;
-  width: clamp(130px, 26vw, 240px);
+  width: clamp(115px, 22vw, 220px);
 }
 
 .mini-track {
@@ -3843,6 +3843,56 @@ html, body {
 @keyframes visitorJoyHop {
   0%, 100% { transform: translateY(0) scale(1); }
   45% { transform: translateY(-24px) scale(1.14); }
+}
+
+/* === v89 UNIVERSAL SHARE BUTTON & TOAST === */
+.share-btn {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  color: #2563eb !important;
+}
+
+.share-btn:active {
+  transform: scale(0.92);
+}
+
+.share-toast {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-16px);
+  z-index: 9999;
+  background: rgba(15, 23, 42, 0.92);
+  color: #ffffff;
+  padding: 10px 18px;
+  border-radius: 999px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.25s ease;
+  max-width: 90vw;
+  text-align: center;
+}
+
+.share-toast.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.share-toast-title {
+  font-weight: 800;
+  font-size: 0.98rem;
+}
+
+.share-toast-url {
+  font-size: 0.78rem;
+  color: #93c5fd;
+  word-break: break-all;
 }
 
 .q3-chapter-banner {

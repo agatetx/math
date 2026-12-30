@@ -37,8 +37,159 @@ let state = loadState();
 let view = 'welcome'; // 'welcome' | 'home' | 'allgames' | 'play' | 'world' | ...
 let session = null;
 let pendingQuestIndex = null;
+let pendingPlaySkill = null;
 
-// Support direct shareable links: ?quest (or ?quest=1..10 / ?quest=q1..q10), optional &child=naomi|nina, &lite=1
+const SHAREABLE_GAMES = {
+  quest: '3D Fairytale Quest',
+  play: 'Math Adventure',
+  feast: 'Hungry Feast',
+  bubbles: 'Bubble Pop Meadow',
+  match: 'Memory Match',
+  trace: 'Number Trace',
+  scale: 'Balance Scale',
+  race: 'Unicorn & Dino Race',
+  arcade: 'Star Catcher',
+  draw: 'Magic Draw Pad',
+  world: 'Sticker World',
+  pet: 'Pet Room',
+  cheers: 'Family Cheers',
+  trophies: 'Trophy Case',
+  allgames: 'All Math Games',
+};
+
+const PUBLIC_APP_BASE = 'https://agatetx.github.io/math/';
+
+function clearDeepLinkParams() {
+  try {
+    const u = new URL(window.location.href);
+    ['quest', 'view', 'game', 'skill'].forEach((k) => u.searchParams.delete(k));
+    window.history.replaceState(null, '', u.pathname + (u.searchParams.toString() ? `?${u.searchParams.toString()}` : ''));
+  } catch (_) {}
+}
+
+function getSharePayload() {
+  const base = window.location.hostname.includes('github.io')
+    ? `${window.location.origin}${window.location.pathname}`
+    : PUBLIC_APP_BASE;
+  const u = new URL(base);
+  const profile = getActiveProfile(state);
+  const childId = profile ? profile.id : state.activeProfileId || 'naomi';
+
+  if (view === 'quest') {
+    const curParams = new URLSearchParams(window.location.search);
+    const qNum = curParams.get('quest') || '1';
+    u.searchParams.set('quest', qNum);
+    return {
+      title: `Magic Math Friends — 3D Quest #${qNum}`,
+      text: `Come play 3D Fairytale Math Quest #${qNum} in Magic Math Friends! 🦄🦖✨`,
+      url: u.toString(),
+    };
+  }
+  if (view in SHAREABLE_GAMES) {
+    u.searchParams.set('game', view);
+    if (view === 'play' && session && session.skillId) {
+      u.searchParams.set('skill', session.skillId);
+    }
+    u.searchParams.set('child', childId);
+    const label = SHAREABLE_GAMES[view];
+    return {
+      title: `Magic Math Friends — ${label}`,
+      text: `Come play ${label} in Magic Math Friends! 🦄🦖⭐`,
+      url: u.toString(),
+    };
+  }
+  return {
+    title: 'Magic Math Friends — Unicorn Castle & Dino Valley',
+    text: 'Come play Magic Math Friends — fun 3D fairytale math quests & mini-games! 🦄🦖⭐',
+    url: u.toString(),
+  };
+}
+
+let shareToastTimer = null;
+function showShareToast(msg, urlText = '') {
+  let toast = document.getElementById('share-toast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'share-toast';
+    toast.className = 'share-toast';
+    document.body.appendChild(toast);
+  }
+  toast.innerHTML = `<span class="share-toast-title">${msg}</span>${urlText ? `<span class="share-toast-url">${urlText}</span>` : ''}`;
+  toast.classList.add('visible');
+  clearTimeout(shareToastTimer);
+  shareToastTimer = setTimeout(() => {
+    toast.classList.remove('visible');
+  }, 2800);
+}
+
+async function triggerShareGame() {
+  playSfx('tap', state.settings.soundEnabled);
+  const payload = getSharePayload();
+  // Use native Android/iOS/Browser Share sheet when available!
+  if (navigator.share) {
+    try {
+      await navigator.share(payload);
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+  // Instant clipboard fallback with visual confirmation toast
+  let copied = false;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(payload.url);
+      copied = true;
+    }
+  } catch (_) {}
+  if (!copied) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = payload.url;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      copied = document.execCommand('copy');
+      ta.remove();
+    } catch (_) {}
+  }
+  showShareToast(copied ? '✅ Link Copied!' : '🔗 Share Link:', payload.url);
+}
+
+const SHARE_ICON_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>`;
+
+function ensureShareButton() {
+  if (view === 'welcome') return;
+  const topbar = appEl.querySelector('header.topbar');
+  if (!topbar || topbar.querySelector('#app-share-btn')) return;
+
+  const isToyBar = topbar.classList.contains('toy-topbar');
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.id = 'app-share-btn';
+  btn.className = isToyBar ? 'pill-btn toy-pill share-btn' : 'icon-btn share-btn';
+  btn.setAttribute('aria-label', 'Share this game');
+  btn.title = 'Share this game';
+  btn.innerHTML = SHARE_ICON_SVG;
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    triggerShareGame();
+  });
+
+  const groups = Array.from(topbar.querySelectorAll(':scope > .topbar-group'));
+  const visibleGroups = groups.filter((g) => g.style.display !== 'none');
+  if (visibleGroups.length >= 2) {
+    visibleGroups[visibleGroups.length - 1].appendChild(btn);
+  } else {
+    const rightGroup = document.createElement('div');
+    rightGroup.className = 'topbar-group share-topbar-group';
+    rightGroup.appendChild(btn);
+    topbar.appendChild(rightGroup);
+  }
+}
+
+// Support direct shareable links: ?quest=1..10, ?game=<name>, optional &skill=..., &child=naomi|nina, &lite=1
 (function parseDeepLink() {
   try {
     const params = new URLSearchParams(window.location.search);
@@ -49,7 +200,7 @@ let pendingQuestIndex = null;
     if (params.get('lite') === '1' || params.get('lite') === 'true') {
       state.settings.lightweightMode = true;
     }
-    if (params.has('quest') || params.get('view') === 'quest') {
+    if (params.has('quest') || params.get('view') === 'quest' || params.get('game') === 'quest') {
       const rawQ = (params.get('quest') || '').trim().toLowerCase().replace(/^q/, '');
       const num = parseInt(rawQ, 10);
       if (num >= 1 && num <= 10) {
@@ -59,6 +210,15 @@ let pendingQuestIndex = null;
         }
       }
       view = 'quest';
+      return;
+    }
+    const gameParam = (params.get('game') || params.get('view') || '').trim().toLowerCase();
+    if (gameParam && gameParam in SHAREABLE_GAMES) {
+      if (gameParam === 'play') {
+        pendingPlaySkill = (params.get('skill') || 'addition').trim().toLowerCase();
+      } else {
+        view = gameParam;
+      }
     }
   } catch (_) {}
 })();
@@ -1119,6 +1279,9 @@ function handleAnswer(choice, btn, gameCard) {
 
 function render() {
   stopFamilyVisitors();
+  if (view === 'welcome' || view === 'home') {
+    clearDeepLinkParams();
+  }
   if (view === 'welcome') {
     renderWelcome();
   } else if (view === 'home') {
@@ -1233,12 +1396,7 @@ function render() {
     renderStoryQuest3D(appEl, state, profile, {
       initialQuestIndex: startIdx,
       onBack: () => {
-        try {
-          const u = new URL(window.location.href);
-          u.searchParams.delete('quest');
-          u.searchParams.delete('view');
-          window.history.replaceState(null, '', u.pathname + (u.searchParams.toString() ? `?${u.searchParams.toString()}` : ''));
-        } catch (_) {}
+        clearDeepLinkParams();
         view = 'home';
         render();
       },
@@ -1291,7 +1449,11 @@ function render() {
       onSave: () => saveState(state),
     });
   }
+  ensureShareButton();
 }
+
+// Keep the Share button present even when mini-games re-render their own inner topbar!
+new MutationObserver(() => ensureShareButton()).observe(appEl, { childList: true });
 
 setSpeakingListener((isTalking) => {
   const avatar = document.getElementById('speech-avatar');
@@ -1306,4 +1468,10 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-render();
+if (pendingPlaySkill) {
+  const sk = pendingPlaySkill;
+  pendingPlaySkill = null;
+  startSession(sk);
+} else {
+  render();
+}
