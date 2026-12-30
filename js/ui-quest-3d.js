@@ -6,6 +6,12 @@
 import * as THREE from './lib/three.module.min.js';
 import { THEMES } from './config.js';
 import { playSfx, speak, stopSpeaking, playAnimalSound } from './audio.js';
+import {
+  makePBRMaterial, getSoftCloudTexture, placeRealModel,
+  buildRealCastleGate3D, buildRealSummitLandmark3D,
+  populateRichRoadsideProp, populateRealForegroundFoliage,
+  buildCrystalCluster3D,
+} from './world-assets-3d.js';
 
 const QUESTS_10 = [
   // ==================== UNICORN CASTLE REALM (q1..q5) ====================
@@ -365,13 +371,15 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     });
   }
 
-  // === THREE.JS RENDERER ===
+  // === THREE.JS RENDERER (Cinema ACES Filmic Tone Mapping + PBR Realism!) ===
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
   mount.appendChild(renderer.domElement);
 
   const texLoader = new THREE.TextureLoader();
@@ -472,10 +480,15 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     };
   }
 
-  // World state
-  let scene, camera;
+  // World state (True 3D Winding & Climbing Spline Route!)
+  const UP = new THREE.Vector3(0, 1, 0);
+  let scene, camera, hemiLight, sunLight, skyDomeMesh;
+  let routeCurve = null;
+  let routeLength = 420;
+  let zoneColors = [];
   let heroGroup, heroTexIdle, heroTexHappy;
-  let heroX = 0, heroZ = 0, targetX = 0, targetZ = 0;
+  let heroT = 0.005, targetT = 0.005, heroOffsetX = 0, targetOffsetX = 0;
+  let heroPos = new THREE.Vector3();
   let heroJumpY = 0, heroJumpVy = 0, heroHappyUntil = 0;
   let walkPhase = 0;
   let storyPhase = 'intro';
@@ -484,6 +497,8 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
   let groundMesh;
   let clouds3D = [];
   let ambientParticles = [];
+  let floatingIslands = [];
+  let skyFlyers = [];
   let starCoins3D = [];
   let npcGroups = [];
   let npcSpoken = new Set();
@@ -495,6 +510,7 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
   let bagItems = [];
   let confetti3D = [];
   let finaleMesh = null;
+  let finalePos = new THREE.Vector3();
   let finaleTaps = 0;
   let finaleOpened = false;
   let partyGroups = [];
@@ -504,9 +520,84 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
   let introProp = null;
   let introT = 0;
   let finaleOrbitT = 0;
-  let finaleZ = -152;
+  let finaleT = 0.965;
 
   let totalQuestStages = 10;
+
+  function getRouteFrame(t) {
+    const tc = Math.max(0.0001, Math.min(0.9999, t));
+    const pos = routeCurve.getPointAt(tc);
+    const tangent = routeCurve.getTangentAt(tc).normalize();
+    const right = new THREE.Vector3().crossVectors(tangent, UP).normalize();
+    const yaw = Math.atan2(-tangent.x, -tangent.z);
+    return { pos, tangent, right, yaw };
+  }
+
+  // Build a true 3D winding & climbing ribbon mesh along routeCurve!
+  function buildRibbonMesh(curve, halfWidth, yOffset, edgeDrop, segments, material) {
+    const positions = [];
+    const uvs = [];
+    const indices = [];
+    for (let i = 0; i <= segments; i++) {
+      const t = i / segments;
+      const p = curve.getPointAt(t);
+      const tan = curve.getTangentAt(t).normalize();
+      const right = new THREE.Vector3().crossVectors(tan, UP).normalize();
+      const lx = p.x - right.x * halfWidth;
+      const ly = p.y + yOffset - edgeDrop;
+      const lz = p.z - right.z * halfWidth;
+      const rx = p.x + right.x * halfWidth;
+      const ry = p.y + yOffset - edgeDrop;
+      const rz = p.z + right.z * halfWidth;
+      positions.push(lx, ly, lz, rx, ry, rz);
+      uvs.push(0, t * 48, 1, t * 48);
+      if (i < segments) {
+        const a = i * 2;
+        const b = a + 1;
+        const c = a + 2;
+        const d = a + 3;
+        indices.push(a, b, c, b, d, c);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return new THREE.Mesh(geo, material);
+  }
+
+  // Build a raised 3D curb ribbon with proper UVs for photographic stone masonry PBR!
+  function buildCurbRibbon(curve, side, offsetDist, segments, material) {
+    const positions = [];
+    const uvs = [];
+    const indices = [];
+    const hw = 0.28;
+    for (let i = 0; i <= segments; i++) {
+      const t = i / segments;
+      const p = curve.getPointAt(t);
+      const tan = curve.getTangentAt(t).normalize();
+      const right = new THREE.Vector3().crossVectors(tan, UP).normalize();
+      const cx = p.x + right.x * (side * offsetDist);
+      const cz = p.z + right.z * (side * offsetDist);
+      const y = p.y + 0.16;
+      positions.push(
+        cx - right.x * hw, y, cz - right.z * hw,
+        cx + right.x * hw, y, cz + right.z * hw
+      );
+      uvs.push(0, t * 80, 1, t * 80);
+      if (i < segments) {
+        const a = i * 2;
+        indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return new THREE.Mesh(geo, material);
+  }
 
   function updateBag() {
     const q = activeQ();
@@ -515,7 +606,7 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
   }
 
   function updateMinimap() {
-    const pct = Math.max(4, Math.min(96, (-heroZ / Math.abs(finaleZ + 4)) * 100));
+    const pct = Math.max(4, Math.min(96, (heroT / finaleT) * 100));
     const q = activeQ();
     minimapEl.innerHTML = `
       <div class="mini-track">
@@ -685,61 +776,63 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     return grp;
   }
 
-  // Build one of our 6 modular interactive 3D setpieces at position z!
-  function buildStageSetpiece3D(stage, z, prob, idx, rescueMesh) {
+  // Build one of our 6 modular interactive 3D setpieces oriented cleanly along the winding 3D spline at t!
+  function buildStageSetpiece3D(stage, tPos, prob, idx, rescueMesh) {
+    const fr = getRouteFrame(tPos);
+    const rootGroup = new THREE.Group();
+    rootGroup.position.copy(fr.pos);
+    rootGroup.rotation.y = fr.yaw;
+    scene.add(rootGroup);
+
     const ob = {
-      idx, stage, kind: stage.kind, stopZ: z + 7.5, z, prob, placed: 0,
-      cleared: false, clearAnim: 0, rescueMesh,
+      idx, stage, kind: stage.kind, t: tPos, stopT: Math.max(0.02, tPos - 8.5 / routeLength),
+      pos: fr.pos.clone(), prob, placed: 0, cleared: false, clearAnim: 0, rescueMesh, rootGroup,
     };
     const col = stage.colorHex || 0xfbbf24;
 
     if (stage.kind === 'bridge') {
       const river = new THREE.Mesh(
-        new THREE.PlaneGeometry(240, 13),
-        new THREE.MeshStandardMaterial({ color: stage.riverHex || 0x38bdf8, roughness: 0.15, metalness: 0.2 })
+        new THREE.PlaneGeometry(80, 12),
+        makePBRMaterial('ice', { rx: 10, ry: 2, tint: stage.riverHex || 0x38bdf8, roughness: 0.16, metalness: 0.3, normalScale: 0.9 })
       );
       river.rotation.x = -Math.PI / 2;
-      river.position.set(0, 0.11, z);
-      scene.add(river);
+      river.position.set(0, 0.12, 0);
+      rootGroup.add(river);
 
       const planks = [];
       for (let i = 0; i < prob.target; i++) {
         const plank = new THREE.Mesh(
-          new THREE.BoxGeometry(6.8, 0.34, 11.4 / prob.target - 0.15),
-          new THREE.MeshStandardMaterial({ color: col, roughness: 0.3, transparent: true, opacity: 0.24 })
+          new THREE.BoxGeometry(6.8, 0.34, 10.6 / prob.target - 0.12),
+          makePBRMaterial('wood', { rx: 2, ry: 1, tint: col, roughness: 0.55, transparent: true, opacity: 0.28 })
         );
-        plank.position.set(0, 0.22, z + 5.2 - (i + 0.5) * (11.4 / prob.target));
-        scene.add(plank);
+        plank.position.set(0, 0.24, 5.0 - (i + 0.5) * (10.6 / prob.target));
+        rootGroup.add(plank);
         planks.push(plank);
       }
       ob.planks = planks;
     } else if (stage.kind === 'magic_cauldron') {
       const grp = new THREE.Group();
-      const bowl = new THREE.Mesh(
-        new THREE.SphereGeometry(2.1, 18, 12, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55),
-        new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.4, roughness: 0.3 })
-      );
-      bowl.position.y = 2.0;
+      // Real Poly Haven photogrammetry metallic brass cauldron!
+      placeRealModel(grp, idx % 2 === 0 ? 'cauldron_1' : 'cauldron_2', { height: 2.8, x: 0, y: 0, z: 0 });
       const liquid = new THREE.Mesh(
-        new THREE.CircleGeometry(1.95, 20),
-        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.65 })
+        new THREE.CircleGeometry(1.45, 24),
+        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.85, roughness: 0.18 })
       );
       liquid.rotation.x = -Math.PI / 2;
-      liquid.position.y = 1.9;
-      grp.add(bowl, liquid);
+      liquid.position.y = 2.35;
+      grp.add(liquid);
       const orbs = [];
       for (let i = 0; i < prob.target; i++) {
         const ang = (i / prob.target) * Math.PI * 2;
         const orb = new THREE.Mesh(
-          new THREE.SphereGeometry(0.42, 12, 10),
-          new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.7, transparent: true, opacity: 0.2 })
+          new THREE.OctahedronGeometry(0.42, 1),
+          new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.85, transparent: true, opacity: 0.24, roughness: 0.15 })
         );
-        orb.position.set(Math.cos(ang) * 1.5, 2.7 + (i % 2) * 0.45, Math.sin(ang) * 1.5);
+        orb.position.set(Math.cos(ang) * 1.55, 3.1 + (i % 2) * 0.45, Math.sin(ang) * 1.55);
         grp.add(orb);
         orbs.push(orb);
       }
-      grp.position.set(0, 0, z);
-      scene.add(grp);
+      rootGroup.add(grp);
       ob.mesh = grp;
       ob.planks = orbs;
     } else if (stage.kind === 'tower_stairs') {
@@ -747,21 +840,19 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
       const steps = [];
       for (let i = 0; i < prob.target; i++) {
         const step = new THREE.Mesh(
-          new THREE.BoxGeometry(5.2 - i * 0.15, 0.42, 1.3),
-          new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.35, transparent: true, opacity: 0.24 })
+          new THREE.BoxGeometry(5.2 - i * 0.14, 0.42, 1.25),
+          makePBRMaterial('tiles', { rx: 2, ry: 1, tint: col, roughness: 0.42, transparent: true, opacity: 0.3 })
         );
-        step.position.set(0, 0.4 + i * 0.55, 3.0 - i * 1.0);
+        step.position.set(0, 0.4 + i * 0.48, 3.0 - i * 0.9);
         grp.add(step);
         steps.push(step);
       }
-      grp.position.set(0, 0, z);
-      scene.add(grp);
+      rootGroup.add(grp);
       ob.mesh = grp;
       ob.planks = steps;
     } else if (stage.kind === 'feed_friend') {
       const grp = makeCharacter3D(stage.friendImg || 'assets/img/mascot_dragon.png', 3.9);
-      grp.position.set(0, 0, z);
-      scene.add(grp);
+      rootGroup.add(grp);
       ob.mesh = grp;
     } else if (stage.kind === 'clear_blocker') {
       const grp = new THREE.Group();
@@ -782,51 +873,40 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
       for (let i = 0; i < count; i++) {
         const bx = ((i % 4) - 1.5) * 1.65;
         const by = 1.15 + Math.floor(i / 4) * 1.65;
-        let b;
-        if (shape === 'marshmallow') {
-          b = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 1.25, 14), new THREE.MeshStandardMaterial({ color: col, roughness: 0.45 }));
-        } else if (shape === 'cloud') {
-          b = new THREE.Group();
-          const cm = new THREE.MeshStandardMaterial({ color: col, roughness: 0.75 });
-          const s1 = new THREE.Mesh(new THREE.SphereGeometry(0.65, 10, 8), cm);
-          const s2 = new THREE.Mesh(new THREE.SphereGeometry(0.48, 10, 8), cm); s2.position.set(0.5, -0.1, 0);
-          const s3 = new THREE.Mesh(new THREE.SphereGeometry(0.48, 10, 8), cm); s3.position.set(-0.5, -0.1, 0);
-          b.add(s1, s2, s3);
+        if (shape === 'boulder') {
+          placeRealModel(grp, i % 2 === 0 ? 'rocks_moss1' : 'rocks_moss2', { height: 1.75, x: bx, y: Math.floor(i / 4) * 1.35, z: (i % 2) * 0.5, rotY: i * 1.4 });
         } else if (shape === 'vine') {
-          b = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.26, 3.4, 8), new THREE.MeshStandardMaterial({ color: col, roughness: 0.7 }));
+          placeRealModel(grp, i % 2 === 0 ? 'fern' : 'botany_cal', { height: 2.3, x: bx, y: 0, z: (i % 2) * 0.55, rotY: i * 1.1 });
         } else if (shape === 'icicle') {
-          b = new THREE.Mesh(new THREE.ConeGeometry(0.5, 2.1, 8), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.25, roughness: 0.2 }));
-          b.rotation.x = Math.PI;
+          const ic = buildCrystalCluster3D(col, 0.72);
+          ic.position.set(bx, 0, (i % 2) * 0.5);
+          grp.add(ic);
+        } else if (shape === 'cloud') {
+          const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: getSoftCloudTexture(), color: col, transparent: true, opacity: 0.94 }));
+          sp.scale.set(2.5, 1.6, 1);
+          sp.position.set(bx, by + 0.2, (i % 2) * 0.5);
+          grp.add(sp);
         } else if (shape === 'sprite' && emojiTex) {
-          b = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex, transparent: true }));
-          b.scale.set(1.6, 1.6, 1);
+          const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex, transparent: true }));
+          sp.scale.set(1.65, 1.65, 1);
+          sp.position.set(bx, by, (i % 2) * 0.55);
+          grp.add(sp);
         } else {
-          b = new THREE.Mesh(new THREE.DodecahedronGeometry(0.85, 1), new THREE.MeshStandardMaterial({ color: col, roughness: 0.65 }));
+          // Marshmallow with soft realistic texture
+          const b = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.62, 0.62, 1.25, 18),
+            makePBRMaterial('snow', { rx: 1, ry: 1, tint: col, roughness: 0.55 })
+          );
+          b.position.set(bx, by, (i % 2) * 0.55);
+          grp.add(b);
         }
-        b.position.set(bx, by, (i % 2) * 0.55);
-        grp.add(b);
       }
-      grp.position.set(0, 0, z);
-      scene.add(grp);
+      rootGroup.add(grp);
       ob.mesh = grp;
     } else {
-      // 'gate' (3D hinged double archway)
-      const gateGroup = new THREE.Group();
-      const doorMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.35 });
-      const trimMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.5, roughness: 0.3 });
-      const leftPivot = new THREE.Group(); leftPivot.position.set(-3.4, 0, 0);
-      const leftDoor = new THREE.Mesh(new THREE.BoxGeometry(3.3, 5.2, 0.4), doorMat);
-      leftDoor.position.set(1.65, 2.6, 0); leftPivot.add(leftDoor);
-      const rightPivot = new THREE.Group(); rightPivot.position.set(3.4, 0, 0);
-      const rightDoor = new THREE.Mesh(new THREE.BoxGeometry(3.3, 5.2, 0.4), doorMat);
-      rightDoor.position.set(-1.65, 2.6, 0); rightPivot.add(rightDoor);
-      [-3.7, 3.7].forEach((px) => {
-        const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 6.2, 12), trimMat);
-        pil.position.set(px, 3.1, 0); gateGroup.add(pil);
-      });
-      gateGroup.add(leftPivot, rightPivot);
-      gateGroup.position.set(0, 0, z);
-      scene.add(gateGroup);
+      // REALISTIC MEDIEVAL STONE ARCHED CASTLE GATE (PBR castle_brick + real GLTF castle_door/iron_gate!)
+      const { gateGroup, leftPivot, rightPivot } = buildRealCastleGate3D(col, idx % 2 === 1);
+      rootGroup.add(gateGroup);
       ob.leftPivot = leftPivot;
       ob.rightPivot = rightPivot;
     }
@@ -837,159 +917,286 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     const q = activeQ();
     scene = new THREE.Scene();
     scene.background = new THREE.Color(q.skyTint);
-    scene.fog = new THREE.FogExp2(q.fogHex, 0.0052);
+    scene.fog = new THREE.FogExp2(q.fogHex, 0.0046);
 
-    camera = new THREE.PerspectiveCamera(54, window.innerWidth / window.innerHeight, 0.1, 460);
+    camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 680);
 
-    // 3D Sky Panorama Dome tinted to each quest's distinct atmosphere!
+    // 3 Evolving Scene Zones along the winding 3D route!
+    const z1Sky = new THREE.Color(q.skyTint);
+    const z1Fog = new THREE.Color(q.fogHex);
+    const z2Sky = new THREE.Color(q.realm === 'unicorn' ? 0x6d28d9 : 0x0e7490).lerp(z1Sky, 0.35);
+    const z2Fog = new THREE.Color(q.realm === 'unicorn' ? 0x4c1d95 : 0x155e75).lerp(z1Fog, 0.35);
+    const z3Sky = new THREE.Color(q.realm === 'unicorn' ? 0xfda4af : 0xf59e0b).lerp(new THREE.Color(0xfef08a), 0.4);
+    const z3Fog = new THREE.Color(q.realm === 'unicorn' ? 0xfde68a : 0xfed7aa);
+    zoneColors = [
+      { sky: z1Sky, fog: z1Fog },
+      { sky: z2Sky, fog: z2Fog },
+      { sky: z3Sky, fog: z3Fog },
+    ];
+
+    // 3D Sky Panorama Dome (follows hero smoothly so vistas always look rich & panoramic!)
     const skyTex = loadTex(q.skyPano);
     skyTex.wrapS = THREE.RepeatWrapping;
-    const skyDome = new THREE.Mesh(
-      new THREE.SphereGeometry(520, 32, 20),
+    skyDomeMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(420, 32, 20),
       new THREE.MeshBasicMaterial({ map: skyTex, color: q.skyTint, side: THREE.BackSide, fog: false })
     );
-    skyDome.position.set(0, 12, -190);
-    scene.add(skyDome);
+    scene.add(skyDomeMesh);
 
-    // Quest-specific lighting
-    const hemi = new THREE.HemisphereLight(q.sunHex, q.grassTint, 1.1);
-    scene.add(hemi);
-    const sun = new THREE.DirectionalLight(q.sunHex, 1.2);
-    sun.position.set(18, 34, 22);
-    scene.add(sun);
+    hemiLight = new THREE.HemisphereLight(q.sunHex, q.grassTint, 1.15);
+    scene.add(hemiLight);
+    sunLight = new THREE.DirectionalLight(q.sunHex, 1.25);
+    sunLight.position.set(24, 48, 22);
+    scene.add(sunLight);
 
     // Minimum 10 questions per fairytale story (growing up to 12 on later quests)!
     const extraStages = Math.min(2, Math.floor((profile.questsCompleted || 0) / 3));
     totalQuestStages = 10 + extraStages;
-    finaleZ = -(38 + totalQuestStages * 32);
 
-    // Textured 3D Ground Plane tinted to this quest's unique biome!
-    const groundTex = loadTex(q.groundTex);
-    groundTex.wrapS = THREE.RepeatWrapping;
-    groundTex.wrapT = THREE.RepeatWrapping;
-    groundTex.repeat.set(22, 56);
+    // Build TRUE 3D WINDING & CLIMBING SPLINE ROUTE (sweeping curves, hill climbs, valley dips, summit peak!)
+    const dir = currentQuestIndex % 2 === 0 ? 1 : -1;
+    const ctrlPts = [];
+    const numCtrl = 18;
+    for (let i = 0; i <= numCtrl; i++) {
+      const f = i / numCtrl;
+      const z = -f * 410;
+      const curveX = Math.sin(f * Math.PI * 4.2) * 32 * dir + Math.cos(f * Math.PI * 2.1) * 14 * dir * (f > 0.08 ? 1 : 0);
+      // Climb hills, dip into valleys, and ascend to a dramatic high summit!
+      const elevY = i === 0 ? 0 : Math.max(0, Math.sin(f * Math.PI * 3.5) * 5.2 + f * 16.5);
+      ctrlPts.push(new THREE.Vector3(i === 0 ? 0 : curveX, elevY, z));
+    }
+    routeCurve = new THREE.CatmullRomCurve3(ctrlPts, false, 'catmullrom', 0.5);
+    routeLength = routeCurve.getLength();
+    finaleT = 0.965;
+
+    // Wide Photorealistic PBR Valley Floor below the winding hills
+    const floorSlot = q.propStyle === 'snow_icicles' ? 'snow' : q.propStyle === 'coral_bubbles' ? 'sand' : 'grass';
     groundMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(260, 720),
-      new THREE.MeshStandardMaterial({ map: groundTex, color: q.grassTint, roughness: 0.92 })
+      new THREE.PlaneGeometry(520, 720),
+      makePBRMaterial(floorSlot, { rx: 36, ry: 48, tint: q.grassTint, roughness: 0.94, normalScale: 1.4 })
     );
     groundMesh.rotation.x = -Math.PI / 2;
-    groundMesh.position.set(0, 0, -240);
+    groundMesh.position.set(0, -1.2, -210);
     scene.add(groundMesh);
 
-    // 3D Cobblestone Road + Curbs + Glowing Lanterns
-    const roadLen = Math.abs(finaleZ) + 48;
-    const road = new THREE.Mesh(
-      new THREE.PlaneGeometry(7.2, roadLen),
-      new THREE.MeshStandardMaterial({ color: q.roadHex, roughness: 0.72 })
+    // Sculpted 3D Photographic Grass/Snow/Sand Embankment Ribbon under the climbing road!
+    const bankSlot = q.propStyle === 'snow_icicles' ? 'snow' : q.propStyle === 'coral_bubbles' ? 'sand' : 'moss';
+    const bankMesh = buildRibbonMesh(
+      routeCurve, 13.5, -0.35, 2.2, 220,
+      makePBRMaterial(bankSlot, { rx: 3, ry: 1.8, tint: 0xe2f8e8, roughness: 0.92, normalScale: 1.4, side: THREE.DoubleSide })
     );
-    road.rotation.x = -Math.PI / 2;
-    road.position.set(0, 0.05, -roadLen / 2 + 20);
-    scene.add(road);
+    scene.add(bankMesh);
 
-    const curbGeo = new THREE.BoxGeometry(0.42, 0.24, roadLen);
-    const curbMat = new THREE.MeshStandardMaterial({ color: q.curbHex, roughness: 0.45 });
-    [-3.8, 3.8].forEach((cx) => {
-      const c = new THREE.Mesh(curbGeo, curbMat);
-      c.position.set(cx, 0.12, -roadLen / 2 + 20);
-      scene.add(c);
-    });
+    // Winding 3D PHOTOGRAPHIC COBBLESTONE / STONE TILE ROAD + CASTLE BRICK CURBS!
+    const roadSlot = q.propStyle === 'snow_icicles' ? 'ice'
+      : q.propStyle === 'coral_bubbles' ? 'sand'
+      : q.propStyle === 'crystal_spires' || q.propStyle === 'dawn_arches' ? 'tiles'
+      : 'cobble';
+    const roadRibbon = buildRibbonMesh(
+      routeCurve, 3.6, 0.08, 0, 240,
+      makePBRMaterial(roadSlot, { rx: 2, ry: 2.2, tint: q.roadHex, roughness: 0.72, normalScale: 1.65, side: THREE.DoubleSide })
+    );
+    scene.add(roadRibbon);
 
-    const postGeo = new THREE.CylinderGeometry(0.08, 0.1, 1.35, 6);
-    const postMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 });
-    const bulbGeo = new THREE.SphereGeometry(0.26, 8, 8);
-    const bulbMat = new THREE.MeshStandardMaterial({ color: q.lanternHex, emissive: q.lanternHex, emissiveIntensity: 0.9 });
-    for (let lz = -4; lz > finaleZ; lz -= 9) {
-      [-4.15, 4.15].forEach((lx) => {
-        const p = new THREE.Mesh(postGeo, postMat);
-        p.position.set(lx, 0.68, lz);
-        const b = new THREE.Mesh(bulbGeo, bulbMat);
-        b.position.set(lx, 1.48, lz);
-        scene.add(p, b);
+    const curbMat = makePBRMaterial('brick', { rx: 1, ry: 2.2, tint: q.curbHex, roughness: 0.65, normalScale: 1.5, side: THREE.DoubleSide });
+    scene.add(buildCurbRibbon(routeCurve, -1, 3.78, 220, curbMat));
+    scene.add(buildCurbRibbon(routeCurve, 1, 3.78, 220, curbMat));
+
+    // Real Poly Haven Photogrammetry 3D Lanterns lining both curbs of the winding road!
+    const lanternModel = q.realm === 'unicorn' ? 'lantern_wood' : (q.propStyle === 'lightning_pillars' ? 'lantern_brass' : 'lantern_metal');
+    for (let i = 1; i < 36; i++) {
+      const fr = getRouteFrame(i / 36);
+      [-4.25, 4.25].forEach((sideX, si) => {
+        if ((i + si) % 2 !== 0) return;
+        const lx = fr.pos.x + fr.right.x * sideX;
+        const lz = fr.pos.z + fr.right.z * sideX;
+        placeRealModel(scene, lanternModel, { height: 1.85, x: lx, y: fr.pos.y, z: lz, rotY: fr.yaw });
       });
     }
 
-    // Rolling 3D Hills along the flanks
-    const hillMat = new THREE.MeshStandardMaterial({ color: q.hillHex, roughness: 0.9 });
-    for (let i = 0; i < 42; i++) {
+    // Photorealistic PBR Textured Rolling Hills flanking the winding route (organic rocky/grassy mounds!)
+    const hillSlot = q.propStyle === 'snow_icicles' ? 'snow' : q.propStyle === 'canyon_beacons' ? 'rock' : 'grass';
+    const hillMat = makePBRMaterial(hillSlot, { rx: 4, ry: 4, tint: q.hillHex, roughness: 0.92, normalScale: 1.6 });
+    for (let i = 0; i < 34; i++) {
+      const fr = getRouteFrame((i + 0.5) / 34);
       const side = i % 2 === 0 ? -1 : 1;
-      const r = 10 + (i % 4) * 3;
-      const hill = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), hillMat);
-      hill.scale.set(1.3, 0.52, 1.15);
-      hill.position.set(side * (16 + r * 1.35 + (i % 3) * 4), -2.0, -i * 11 - 6);
+      const r = 11 + (i % 4) * 3;
+      const dist = 17 + r * 1.15;
+      const hGeo = new THREE.IcosahedronGeometry(r, 2);
+      const hp = hGeo.attributes.position;
+      for (let vi = 0; vi < hp.count; vi++) {
+        const vx = hp.getX(vi), vy = hp.getY(vi), vz = hp.getZ(vi);
+        const bump = 1 + Math.sin(vx * 0.22 + i) * Math.cos(vz * 0.22 - i) * 0.14;
+        hp.setXYZ(vi, vx * bump, vy * bump, vz * bump);
+      }
+      hGeo.computeVertexNormals();
+      const hill = new THREE.Mesh(hGeo, hillMat);
+      hill.scale.set(1.3, 0.54, 1.15);
+      hill.position.set(fr.pos.x + fr.right.x * side * dist, fr.pos.y - 3.6, fr.pos.z + fr.right.z * side * dist);
       scene.add(hill);
     }
 
-    // Unique 3D Scenery Props lining BOTH sides of the road for this specific quest!
-    for (let i = 0; i < 72; i++) {
-      const z = -6 - i * 6.5;
-      if (z < finaleZ - 14) break;
+    // Evolving Photorealistic 3D Scenery Props across Zones 1, 2, and 3 (ZERO simple primitives!)
+    const zone2Style = q.realm === 'unicorn' ? 'crystal_spires' : 'moon_lanterns';
+    const zone3Style = q.realm === 'unicorn' ? 'dawn_arches' : 'lightning_pillars';
+    for (let i = 0; i < 66; i++) {
+      const t = (i + 1) / 68;
+      const fr = getRouteFrame(t);
       const side = i % 2 === 0 ? -1 : 1;
-      const x = side * (6.8 + (i % 3) * 2.5);
-      const prop = buildQuestSceneryProp(q.propStyle, side, i);
-      prop.position.set(x, 0, z);
-      scene.add(prop);
+      const dist = 6.9 + (i % 3) * 2.5;
+      const style = t < 0.34 ? q.propStyle : t < 0.68 ? zone2Style : zone3Style;
+      populateRichRoadsideProp(
+        scene, style,
+        fr.pos.x + fr.right.x * side * dist,
+        fr.pos.y - 0.65,
+        fr.pos.z + fr.right.z * side * dist,
+        i
+      );
     }
 
-    // 3D Clouds & Floating Ambient Magic Particles (fireflies / snowflakes / bubbles / stardust!)
+    // Carved Stone Portal Archways spanning Zone transitions (PBR castle_brick + hanging glowing crystals!)
+    const archStoneMat = makePBRMaterial('brick', { rx: 4, ry: 1, tint: 0xfef3c7, roughness: 0.72, normalScale: 1.5 });
+    [0.2, 0.34, 0.52, 0.68, 0.84].forEach((zt, zi) => {
+      const fr = getRouteFrame(zt);
+      const isMajor = zt === 0.34 || zt === 0.68;
+      const arch = new THREE.Mesh(
+        new THREE.TorusGeometry(isMajor ? 5.9 : 5.2, isMajor ? 0.52 : 0.32, 12, 28, Math.PI),
+        archStoneMat
+      );
+      arch.position.copy(fr.pos);
+      arch.rotation.y = fr.yaw;
+      scene.add(arch);
+    });
+
+    // Real Poly Haven Photogrammetry Ferns, Flowers, Grass Clumps & Moss lining BOTH curbs (cleanly outside road!)
+    for (let i = 0; i < 84; i++) {
+      const fr = getRouteFrame((i + 0.5) / 86);
+      const side = i % 2 === 0 ? -1 : 1;
+      const dist = 5.65 + (i % 3) * 1.15;
+      populateRealForegroundFoliage(
+        scene,
+        fr.pos.x + fr.right.x * side * dist,
+        fr.pos.y - 0.45,
+        fr.pos.z + fr.right.z * side * dist,
+        i
+      );
+    }
+
+    // Floating Rocky PBR Sky Islands with Crystal Clusters hovering above the valleys!
+    floatingIslands = [];
+    const islRockMat = makePBRMaterial('rock', { rx: 2, ry: 2, roughness: 0.92, normalScale: 1.6 });
+    const islGrassMat = makePBRMaterial('moss', { rx: 2, ry: 2, tint: q.hillHex, roughness: 0.88 });
+    for (let i = 0; i < 8; i++) {
+      const fr = getRouteFrame(0.08 + i * 0.11);
+      const side = i % 2 === 0 ? -1 : 1;
+      const isl = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.ConeGeometry(4.4, 5.6, 10), islRockMat);
+      base.rotation.x = Math.PI;
+      base.position.y = -2.6;
+      const topGrass = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.2, 0.85, 12), islGrassMat);
+      const cry = buildCrystalCluster3D(q.lanternHex, 0.9);
+      cry.position.y = 0.4;
+      isl.add(base, topGrass, cry);
+      const ix = fr.pos.x + fr.right.x * side * (23 + (i % 3) * 6);
+      const iy = fr.pos.y + 13 + (i % 3) * 4;
+      const iz = fr.pos.z + fr.right.z * side * (23 + (i % 3) * 6);
+      isl.position.set(ix, iy, iz);
+      scene.add(isl);
+      floatingIslands.push({ mesh: isl, baseY: iy, phase: i * 0.9 });
+    }
+
+    // Towering PBR Summit Landmark (Multi-Tower Castle with real GLTF Castle Door OR Jagged Rock Volcano!)
+    const summitFr = getRouteFrame(finaleT);
+    const landmark = buildRealSummitLandmark3D(q.realm, q.curbHex);
+    landmark.position.copy(summitFr.pos).addScaledVector(summitFr.tangent, 18);
+    landmark.position.y -= 1.0;
+    landmark.rotation.y = summitFr.yaw;
+    scene.add(landmark);
+
+    // Animated 3D Soaring Butterflies!
+    const flowerPalette = [0xf472b6, 0xfacc15, 0x38bdf8, 0xc084fc, 0x4ade80, 0xfb7185];
+    skyFlyers = [];
+    for (let i = 0; i < 14; i++) {
+      const fr = getRouteFrame((i + 0.5) / 14);
+      const wingMat = new THREE.MeshBasicMaterial({ color: flowerPalette[i % flowerPalette.length], side: THREE.DoubleSide });
+      const fg = new THREE.Group();
+      const lw = new THREE.Mesh(new THREE.CircleGeometry(0.42, 8), wingMat); lw.position.x = -0.32;
+      const rw = new THREE.Mesh(new THREE.CircleGeometry(0.42, 8), wingMat); rw.position.x = 0.32;
+      fg.add(lw, rw);
+      fg.position.set(fr.pos.x, fr.pos.y + 4.5 + (i % 3) * 1.5, fr.pos.z);
+      scene.add(fg);
+      skyFlyers.push({ mesh: fg, lw, rw, center: fr.pos.clone(), radius: 4 + (i % 4) * 2, speed: 0.001 + (i % 3) * 0.0004, phase: i * 1.3 });
+    }
+
+    // Soft Painted Translucent Wispy Clouds (NO opaque sphere balls!)
     clouds3D = [];
     ambientParticles = [];
-    const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, transparent: true, opacity: 0.85 });
-    for (let i = 0; i < 24; i++) {
-      const cg = new THREE.Group();
-      const s1 = new THREE.Mesh(new THREE.SphereGeometry(2.1, 10, 8), cloudMat);
-      const s2 = new THREE.Mesh(new THREE.SphereGeometry(1.5, 10, 8), cloudMat); s2.position.set(1.7, -0.2, 0);
-      const s3 = new THREE.Mesh(new THREE.SphereGeometry(1.4, 10, 8), cloudMat); s3.position.set(-1.6, -0.25, 0);
-      cg.add(s1, s2, s3);
-      cg.position.set((Math.random() - 0.5) * 65, 14 + Math.random() * 8, -i * 18 - 10);
-      scene.add(cg);
-      clouds3D.push(cg);
+    const cloudSpriteMat = new THREE.SpriteMaterial({ map: getSoftCloudTexture(), transparent: true, opacity: 0.78, depthWrite: false });
+    for (let i = 0; i < 20; i++) {
+      const fr = getRouteFrame(i / 20);
+      const cl = new THREE.Sprite(cloudSpriteMat);
+      const sc = 8 + (i % 4) * 3;
+      cl.scale.set(sc * 1.6, sc, 1);
+      cl.position.set(fr.pos.x + (Math.random() - 0.5) * 56, fr.pos.y + 15 + Math.random() * 8, fr.pos.z + (Math.random() - 0.5) * 22);
+      scene.add(cl);
+      clouds3D.push(cl);
     }
 
-    const pGeo = new THREE.SphereGeometry(0.18, 6, 6);
+    const pGeo = new THREE.SphereGeometry(0.2, 6, 6);
     const pMat = new THREE.MeshBasicMaterial({ color: q.lanternHex, transparent: true, opacity: 0.85 });
-    for (let i = 0; i < 70; i++) {
+    for (let i = 0; i < 80; i++) {
+      const fr = getRouteFrame(Math.random());
       const pt = new THREE.Mesh(pGeo, pMat);
-      pt.position.set((Math.random() - 0.5) * 26, 0.8 + Math.random() * 9, -Math.random() * Math.abs(finaleZ));
+      pt.position.set(fr.pos.x + (Math.random() - 0.5) * 22, fr.pos.y + 1 + Math.random() * 8, fr.pos.z + (Math.random() - 0.5) * 16);
       scene.add(pt);
-      ambientParticles.push({ mesh: pt, vy: q.propStyle === 'snow_icicles' ? -0.04 : 0.025, phase: Math.random() * 6.28 });
+      ambientParticles.push({ mesh: pt, baseY: fr.pos.y, vy: q.propStyle === 'snow_icicles' ? -0.04 : 0.025, phase: Math.random() * 6.28 });
     }
 
-    // Spinning 3D Golden Star Coins along the full 10-question road
+    // Spinning 3D Golden Star Coins following the winding hills!
     starCoins3D = [];
     const starGeo = new THREE.OctahedronGeometry(0.62, 0);
     const starMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.35, metalness: 0.5, roughness: 0.2 });
-    for (let cz = -10, idx = 0; cz > finaleZ + 12; cz -= 16, idx++) {
+    for (let i = 1; i <= 26; i++) {
+      const fr = getRouteFrame((i / 28) * 0.94);
       const coin = new THREE.Mesh(starGeo, starMat);
-      coin.position.set(0, idx % 3 === 1 ? 3.2 : 1.5, cz);
+      coin.position.set(fr.pos.x, fr.pos.y + (i % 3 === 1 ? 3.1 : 1.5), fr.pos.z);
       scene.add(coin);
       starCoins3D.push({ mesh: coin, got: false });
     }
 
-    // Story NPCs along the road
+    // Story NPCs positioned cleanly along the winding road
     npcGroups = [];
     npcSpoken = new Set();
-    q.npcs.forEach((n) => {
+    const npcTs = [0.032, 0.062, 0.175];
+    q.npcs.forEach((n, idx) => {
+      const nt = npcTs[idx] || (0.04 + idx * 0.05);
+      const fr = getRouteFrame(nt);
+      const side = idx % 2 === 0 ? 1 : -1;
       const g = makeCharacter3D(n.img, n.h);
-      g.position.set(n.x, 0, n.z);
+      g.position.set(fr.pos.x + fr.right.x * side * 2.5, fr.pos.y, fr.pos.z + fr.right.z * side * 2.5);
       g.userData.greetUntil = 0;
+      g.userData.t = nt;
+      g.userData.baseY = fr.pos.y;
       scene.add(g);
       npcGroups.push(g);
     });
 
-    // Build all 10+ Escalating Fairytale Chapters along the 3D road!
+    // Build all 10+ Escalating Fairytale Chapters along the winding & climbing 3D spline!
     babyShark3D = null;
     obstacles = [];
     for (let idx = 0; idx < totalQuestStages; idx++) {
       const st = q.stages[idx % q.stages.length];
-      const sz = -(42 + idx * 32);
+      const stT = 0.095 + (idx / totalQuestStages) * 0.82;
       const rDef = q.rescues[idx % q.rescues.length];
-      const rMesh = idx < 3 ? makeCharacter3D(rDef.img, rDef.h) : null;
-      if (rMesh) {
-        rMesh.position.set(1.8, 0, sz - 7);
+      let rMesh = null;
+      if (idx < 3) {
+        const rFr = getRouteFrame(Math.min(0.95, stT + 0.018));
+        rMesh = makeCharacter3D(rDef.img, rDef.h);
+        rMesh.position.set(rFr.pos.x + rFr.right.x * 1.9, rFr.pos.y, rFr.pos.z + rFr.right.z * 1.9);
         scene.add(rMesh);
       }
       const prob = makeProblem(st.op, idx);
-      const ob = buildStageSetpiece3D(st, sz, prob, idx, rMesh);
+      const ob = buildStageSetpiece3D(st, stT, prob, idx, rMesh);
       if (idx === 0) ob.afterClip = `fq_${q.id}_after_1`;
       else if (idx === 1) ob.afterClip = `fq_${q.id}_after_2`;
       else if (idx === totalQuestStages - 1) ob.afterClip = `fq_${q.id}_after_3`;
@@ -997,9 +1204,18 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
       obstacles.push(ob);
     }
 
-    // Custom 3D Finale Prop unique to this quest!
+    // Custom 3D Finale Summit Plateau & Finale Prop at t = finaleT!
+    const finFr = getRouteFrame(finaleT);
+    finalePos.copy(finFr.pos);
+    const summitPad = new THREE.Mesh(
+      new THREE.CylinderGeometry(8.5, 10.5, 1.2, 24),
+      new THREE.MeshStandardMaterial({ color: q.roadHex, roughness: 0.6 })
+    );
+    summitPad.position.set(finalePos.x, finalePos.y - 0.5, finalePos.z);
+    scene.add(summitPad);
+
     finaleMesh = buildFinaleProp3D(q.finaleKind);
-    finaleMesh.position.set(0, 2.0, finaleZ);
+    finaleMesh.position.set(finalePos.x, finalePos.y + 2.0, finalePos.z);
     scene.add(finaleMesh);
 
     // 3D Tap Ring
@@ -1008,21 +1224,26 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
       new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0 })
     );
     tapRing.rotation.x = -Math.PI / 2;
-    tapRing.position.y = 0.17;
     scene.add(tapRing);
 
-    // 3D Player Hero
+    // 3D Player Hero at start of spline
+    const startFr = getRouteFrame(0.005);
     heroTexIdle = loadTex(q.heroIdle);
     heroTexHappy = loadTex(q.heroHappy);
     heroGroup = makeCharacter3D(q.heroIdle, 3.1);
-    heroGroup.position.set(0, 0, 0);
+    heroGroup.position.copy(startFr.pos);
     scene.add(heroGroup);
+
+    // Snap initial camera smoothly behind Hero looking along the first curve!
+    camera.position.copy(startFr.pos).addScaledVector(startFr.tangent, -10.5).add(new THREE.Vector3(0, 5.4, 0));
+    camera.lookAt(startFr.pos.clone().addScaledVector(startFr.tangent, 10).add(new THREE.Vector3(0, 1.9, 0)));
 
     // Reset state
     worldBuildGen += 1;
     const myGen = worldBuildGen;
     storyPhase = 'intro';
-    heroX = 0; heroZ = 0; targetX = 0; targetZ = 0;
+    heroT = 0.005; targetT = 0.005; heroOffsetX = 0; targetOffsetX = 0;
+    heroPos.copy(startFr.pos);
     heroJumpY = 0; heroJumpVy = 0;
     squad = [];
     bagItems = [];
@@ -1033,13 +1254,13 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     finaleOpened = false;
     puzzleHud.style.display = 'none';
 
-    // Opening 3D cutscene prop floating/bouncing magically down the road (in sync with every story!)
+    // Opening 3D cutscene prop floating/bouncing down the curving road!
     introT = 0;
     finaleOrbitT = 0;
     introActor = null;
     introProp = buildFinaleProp3D(q.finaleKind);
     introProp.scale.set(0.55, 0.55, 0.55);
-    introProp.position.set(0, 3.2, -2);
+    introProp.position.copy(startFr.pos).add(new THREE.Vector3(0, 3.2, 0));
     scene.add(introProp);
 
     updateBag();
@@ -1063,11 +1284,11 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     });
   }
 
-  function getMinAllowedZ() {
+  function getMaxAllowedT() {
     for (const ob of obstacles) {
-      if (!ob.cleared) return ob.stopZ;
+      if (!ob.cleared) return ob.stopT;
     }
-    return finaleZ + 4;
+    return finaleT - 0.015;
   }
 
   function doSuperJump() {
@@ -1075,11 +1296,8 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     const q = activeQ();
     heroJumpVy = 0.42;
     heroHappyUntil = performance.now() + 750;
-    spawn3DConfetti(heroX, 0.6, heroZ, 12);
+    spawn3DConfetti(heroPos.x, heroPos.y + 0.8, heroPos.z, 12);
     playSfx('hop', state.settings.soundEnabled, { themeId: q.realm });
-    if (storyPhase === 'walking') {
-      targetZ = Math.max(getMinAllowedZ(), Math.min(targetZ, heroZ - 6));
-    }
   }
 
   function renderPuzzleHud(ob) {
@@ -1125,7 +1343,7 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
                 if (destroyed) return;
                 pl.material.opacity = 1.0;
                 pl.scale.set(1.12, 1.35, 1.12);
-                spawn3DConfetti(0, 1.4, ob.z, 8);
+                spawn3DConfetti(ob.pos.x, ob.pos.y + 1.6, ob.pos.z, 8);
                 playSfx('count', state.settings.soundEnabled, { step: i, themeId: q.realm });
               }, i * 90);
             });
@@ -1157,7 +1375,7 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     updateBag();
     if (ob.rescueMesh && !squad.includes(ob.rescueMesh)) squad.push(ob.rescueMesh);
 
-    spawn3DConfetti(0, 2.2, ob.z, 55);
+    spawn3DConfetti(ob.pos.x, ob.pos.y + 2.2, ob.pos.z, 55);
     playSfx('correct', state.settings.soundEnabled, { themeId: q.realm });
     playAnimalSound(r.animal, state.settings.soundEnabled);
     if (onCelebrate) onCelebrate(q.realm);
@@ -1186,7 +1404,7 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     }, 450);
 
     setTimeout(() => {
-      if (!destroyed && myGen === worldBuildGen) targetZ = Math.max(getMinAllowedZ(), ob.z - 6);
+      if (!destroyed && myGen === worldBuildGen) targetT = Math.min(getMaxAllowedT(), ob.t + 0.015);
     }, 650);
   }
 
@@ -1201,7 +1419,7 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     if (!profile.completedQuests.includes(q.id)) profile.completedQuests.push(q.id);
     onSave();
     starsEl.textContent = `⭐ ${profile.stars}`;
-    spawn3DConfetti(0, 3.0, finaleZ, 95);
+    spawn3DConfetti(finalePos.x, finalePos.y + 3.0, finalePos.z, 95);
     playSfx('levelup', state.settings.soundEnabled, { themeId: q.realm });
     playAnimalSound(q.heroAnimal, state.settings.soundEnabled);
     const finClip = `fq_${q.id}_finale`;
@@ -1228,7 +1446,8 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     cast.forEach((c, idx) => {
       const ang = -Math.PI * 0.92 + (idx / (cast.length - 1)) * Math.PI * 0.84;
       const g = makeCharacter3D(c.img, c.h);
-      g.position.set(Math.cos(ang) * 6.4, 0, finaleZ + Math.sin(ang) * 4.8);
+      g.position.set(finalePos.x + Math.cos(ang) * 6.4, finalePos.y, finalePos.z + Math.sin(ang) * 4.8);
+      g.userData.baseY = finalePos.y;
       scene.add(g);
       partyGroups.push(g);
     });
@@ -1272,9 +1491,9 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     }
 
     if (!finaleOpened && finaleMesh && raycaster.intersectObject(finaleMesh, true).length > 0) {
-      if (Math.abs(heroZ - (finaleZ + 4)) > 10) return;
+      if (heroPos.distanceTo(finalePos) > 14) return;
       finaleTaps += 1;
-      spawn3DConfetti(0, 2.2, finaleZ, 26);
+      spawn3DConfetti(finalePos.x, finalePos.y + 2.2, finalePos.z, 26);
       playSfx('crack', state.settings.soundEnabled, { step: finaleTaps, themeId: q.realm });
       finaleMesh.scale.multiplyScalar(1.12);
       if (finaleTaps >= 3) openFinale3D();
@@ -1286,7 +1505,7 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
         const n = q.npcs[i];
         npcGroups[i].userData.greetUntil = performance.now() + 2400;
         playAnimalSound(n.animal, state.settings.soundEnabled);
-        spawn3DConfetti(n.x, 2.4, n.z, 18);
+        spawn3DConfetti(npcGroups[i].position.x, npcGroups[i].position.y + 2.4, npcGroups[i].position.z, 18);
         return;
       }
     }
@@ -1294,8 +1513,8 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     const hits = raycaster.intersectObject(groundMesh, false);
     if (hits.length > 0) {
       const pt = hits[0].point;
-      targetX = Math.max(-2.6, Math.min(2.6, pt.x));
-      tapRing.position.set(targetX, 0.18, Math.min(2, Math.max(getMinAllowedZ(), pt.z)));
+      targetOffsetX = Math.max(-2.2, Math.min(2.2, (e.clientX / window.innerWidth - 0.5) * 4.4));
+      tapRing.position.set(pt.x, heroPos.y + 0.22, pt.z);
       tapRing.material.opacity = 0.95;
       tapRing.scale.set(0.6, 0.6, 0.6);
       playSfx('tap', state.settings.soundEnabled, { themeId: q.realm });
@@ -1353,28 +1572,50 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     if (destroyed) return;
     const q = activeQ();
 
+    const maxT = getMaxAllowedT();
     if (storyPhase === 'walking') {
-      const minZ = getMinAllowedZ();
-      targetZ = Math.max(minZ, heroZ - 5);
-      targetX += (0 - targetX) * 0.02;
-      if (Math.abs(heroZ - (finaleZ + 4)) < 1.5 && obstacles.every((o) => o.cleared)) {
+      targetT = Math.min(maxT, heroT + 0.015);
+      targetOffsetX += (0 - targetOffsetX) * 0.025;
+      if (heroT >= finaleT - 0.02 && obstacles.every((o) => o.cleared)) {
         storyPhase = 'finale_wait';
         heroHappyUntil = now + 4000;
       }
     }
 
-    const dx = targetX - heroX;
-    const dz = targetZ - heroZ;
-    const dist = Math.hypot(dx, dz);
+    const dt = targetT - heroT;
     let moving = false;
-    if (dist > 0.18) {
+    if (Math.abs(dt) > 0.00025) {
       moving = true;
-      const spd = Math.min(dist, storyPhase === 'walking' ? 0.17 : 0.22);
-      heroX += (dx / dist) * spd;
-      heroZ += (dz / dist) * spd;
+      const stepT = Math.min(Math.abs(dt), (storyPhase === 'walking' ? 0.19 : 0.24) / routeLength);
+      heroT += Math.sign(dt) * stepT;
       walkPhase += 0.26;
     } else {
       walkPhase += 0.05;
+    }
+    heroOffsetX += (targetOffsetX - heroOffsetX) * 0.08;
+
+    const hFr = getRouteFrame(heroT);
+    heroPos.copy(hFr.pos).addScaledVector(hFr.right, heroOffsetX);
+
+    // Smoothly evolve the 3D Scene Atmosphere (Sky, Fog, Lighting) across Zones 1 -> 2 -> 3!
+    if (zoneColors.length === 3) {
+      const curSky = new THREE.Color();
+      const curFog = new THREE.Color();
+      if (heroT < 0.5) {
+        const f = Math.min(1, heroT / 0.5);
+        curSky.copy(zoneColors[0].sky).lerp(zoneColors[1].sky, f);
+        curFog.copy(zoneColors[0].fog).lerp(zoneColors[1].fog, f);
+      } else {
+        const f = Math.min(1, (heroT - 0.5) / 0.5);
+        curSky.copy(zoneColors[1].sky).lerp(zoneColors[2].sky, f);
+        curFog.copy(zoneColors[1].fog).lerp(zoneColors[2].fog, f);
+      }
+      scene.background.copy(curSky);
+      scene.fog.color.copy(curFog);
+      if (skyDomeMesh) {
+        skyDomeMesh.position.set(heroPos.x, heroPos.y + 10, heroPos.z);
+        skyDomeMesh.material.color.copy(curSky);
+      }
     }
 
     heroJumpY += heroJumpVy;
@@ -1382,61 +1623,65 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     if (heroJumpY < 0) { heroJumpY = 0; heroJumpVy = 0; }
 
     const stepHop = moving && heroJumpY < 0.05 ? Math.abs(Math.sin(walkPhase)) * 0.45 : 0;
-    heroGroup.position.set(heroX, stepHop + heroJumpY, heroZ);
+    heroGroup.position.set(heroPos.x, heroPos.y + stepHop + heroJumpY, heroPos.z);
     const wantHappy = now < heroHappyUntil || heroJumpY > 0.35;
     if (heroGroup.userData.mat.map !== (wantHappy ? heroTexHappy : heroTexIdle)) {
       heroGroup.userData.mat.map = wantHappy ? heroTexHappy : heroTexIdle;
       heroGroup.userData.mat.needsUpdate = true;
     }
-    heroGroup.userData.shadow.position.y = 0.04 - (stepHop + heroJumpY);
+    heroGroup.userData.shadow.position.y = 0.08 - (stepHop + heroJumpY);
 
+    // Dynamic 3D Perspective-Changing Chase Camera (turns with curves, tilts up on climbs, sweeps scenic angles!)
     if (finaleOpened) {
       finaleOrbitT += 0.012;
-      camera.position.x += (Math.sin(finaleOrbitT) * 11 - camera.position.x) * 0.05;
-      camera.position.y += (5.8 - camera.position.y) * 0.05;
-      camera.position.z += (finaleZ + Math.cos(finaleOrbitT) * 11 - camera.position.z) * 0.05;
-      camera.lookAt(0, 2.1, finaleZ);
+      camera.position.x += (finalePos.x + Math.sin(finaleOrbitT) * 12 - camera.position.x) * 0.05;
+      camera.position.y += (finalePos.y + 6.4 - camera.position.y) * 0.05;
+      camera.position.z += (finalePos.z + Math.cos(finaleOrbitT) * 12 - camera.position.z) * 0.05;
+      camera.lookAt(finalePos.x, finalePos.y + 2.2, finalePos.z);
     } else {
-      camera.position.x += (heroX * 0.55 - camera.position.x) * 0.08;
-      camera.position.y += (5.6 + heroJumpY * 0.35 - camera.position.y) * 0.08;
-      camera.position.z += (heroZ + 10.2 - camera.position.z) * 0.09;
-      camera.lookAt(heroX * 0.4, 1.9, heroZ - 8);
+      const scenicSway = Math.sin(heroT * Math.PI * 6) * 2.2;
+      const climbBoost = Math.max(0, hFr.tangent.y * 5.0);
+      const desiredCam = heroPos.clone()
+        .addScaledVector(hFr.tangent, -10.8)
+        .addScaledVector(hFr.right, scenicSway)
+        .add(new THREE.Vector3(0, 5.2 + climbBoost + heroJumpY * 0.35, 0));
+      camera.position.lerp(desiredCam, 0.075);
+      const lookTarget = heroPos.clone()
+        .addScaledVector(hFr.tangent, 11.0)
+        .add(new THREE.Vector3(0, 1.9 + hFr.tangent.y * 3.0, 0));
+      camera.lookAt(lookTarget);
     }
 
-    // Opening 3D cutscene animation
+    // Opening 3D cutscene prop floating along the first winding curve!
     if (introT < 1 && introProp) {
       introT += 0.0055;
-      if (introActor) {
-        if (introT < 0.35) {
-          const p = introT / 0.35;
-          introActor.position.set(-9 + p * 9, 5.5 - p * 2.0, -2);
-        } else {
-          const p = (introT - 0.35) / 0.65;
-          introActor.position.set(Math.sin(p * Math.PI * 2) * 2.2, 3.6 + p * 4.5, -2 - p * 52);
-          introProp.position.set(introActor.position.x, introActor.position.y - 0.5, introActor.position.z);
-          introProp.rotation.y += 0.1;
-        }
-        if (introT >= 1) { introActor.visible = false; introProp.visible = false; }
-      } else {
-        const p = Math.max(0, (introT - 0.12) / 0.88);
-        introProp.position.set(Math.sin(p * Math.PI * 3) * 1.1, 1.4 + Math.abs(Math.sin(p * Math.PI * 8)) * 1.4, -2 - p * 48);
-        introProp.rotation.y += 0.12;
-        if (introT >= 1) introProp.visible = false;
-      }
+      const p = Math.max(0, (introT - 0.1) / 0.9);
+      const iFr = getRouteFrame(0.01 + p * 0.14);
+      introProp.position.set(
+        iFr.pos.x + iFr.right.x * Math.sin(p * Math.PI * 3) * 1.1,
+        iFr.pos.y + 1.8 + Math.abs(Math.sin(p * Math.PI * 8)) * 1.4,
+        iFr.pos.z + iFr.right.z * Math.sin(p * Math.PI * 3) * 1.1
+      );
+      introProp.rotation.y += 0.12;
+      if (introT >= 1) introProp.visible = false;
     }
 
+    // Growing 3D Rescue Squad following along the exact same winding, climbing 3D spline!
     squad.forEach((m, idx) => {
-      const wx = heroX + (idx % 2 === 0 ? -1.8 : 1.8);
-      const wz = heroZ + 3.0 + idx * 2.2;
-      m.position.x += (wx - m.position.x) * 0.08;
-      m.position.z += (wz - m.position.z) * 0.08;
-      m.position.y = moving ? Math.abs(Math.sin(walkPhase - idx)) * 0.35 : 0;
+      const sT = Math.max(0.001, heroT - (0.0085 + idx * 0.006));
+      const sFr = getRouteFrame(sT);
+      const sideX = idx % 2 === 0 ? -1.8 : 1.8;
+      const wx = sFr.pos.x + sFr.right.x * sideX;
+      const wz = sFr.pos.z + sFr.right.z * sideX;
+      m.position.x += (wx - m.position.x) * 0.1;
+      m.position.z += (wz - m.position.z) * 0.1;
+      m.position.y = sFr.pos.y + (moving ? Math.abs(Math.sin(walkPhase - idx)) * 0.35 : 0);
     });
 
     for (const c of starCoins3D) {
       if (c.got) continue;
       c.mesh.rotation.y += 0.045;
-      if (Math.hypot(heroX - c.mesh.position.x, heroZ - c.mesh.position.z) < 2.0 && Math.abs((heroJumpY + 1.5) - c.mesh.position.y) < 2.4) {
+      if (heroPos.distanceTo(c.mesh.position) < 3.1) {
         c.got = true;
         c.mesh.visible = false;
         profile.stars += 1;
@@ -1449,29 +1694,38 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
 
     clouds3D.forEach((cl, i) => {
       cl.position.x += (i % 2 === 0 ? 0.015 : -0.012);
-      if (cl.position.x > 45) cl.position.x = -45;
-      if (cl.position.x < -45) cl.position.x = 45;
     });
 
     ambientParticles.forEach((ap) => {
       ap.mesh.position.y += ap.vy;
       ap.mesh.position.x += Math.sin(now / 700 + ap.phase) * 0.012;
-      if (ap.mesh.position.y > 10) ap.mesh.position.y = 0.8;
-      if (ap.mesh.position.y < 0.5) ap.mesh.position.y = 9.5;
+      if (ap.mesh.position.y > ap.baseY + 10) ap.mesh.position.y = ap.baseY + 0.8;
+      if (ap.mesh.position.y < ap.baseY + 0.5) ap.mesh.position.y = ap.baseY + 9.5;
     });
 
-    if (babyShark3D) {
-      const jumping = now < sharkJumpUntil;
-      babyShark3D.position.x = Math.sin(now / 900) * 6.5;
-      babyShark3D.position.y = 0.2 + Math.sin(now / 260) * 0.18 + (jumping ? Math.abs(Math.sin(now / 140)) * 2.6 : 0);
-    }
+    floatingIslands.forEach((fi) => {
+      fi.mesh.position.y = fi.baseY + Math.sin(now / 950 + fi.phase) * 0.85;
+      fi.mesh.rotation.y += 0.003;
+    });
+
+    skyFlyers.forEach((sf) => {
+      const ang = now * sf.speed + sf.phase;
+      sf.mesh.position.set(
+        sf.center.x + Math.cos(ang) * sf.radius,
+        sf.center.y + 4.2 + Math.sin(ang * 2.1) * 1.1,
+        sf.center.z + Math.sin(ang) * sf.radius
+      );
+      const flap = Math.sin(now / 75 + sf.phase) * 0.85;
+      sf.lw.rotation.y = flap;
+      sf.rw.rotation.y = -flap;
+    });
 
     q.npcs.forEach((n, idx) => {
       const g = npcGroups[idx];
-      if (storyPhase === 'walking' && !npcSpoken.has(idx) && Math.abs(heroZ - n.z) < 4.6) {
+      if (storyPhase === 'walking' && !npcSpoken.has(idx) && Math.abs(heroT - g.userData.t) < 0.011) {
         npcSpoken.add(idx);
         storyPhase = 'dialogue';
-        targetZ = heroZ;
+        targetT = heroT;
         const myGen = worldBuildGen;
         g.userData.greetUntil = now + 3200;
         lastSpoken = n.clip;
@@ -1490,22 +1744,22 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
             }
           },
         });
-        spawn3DConfetti(n.x, 2.4, n.z, 18);
+        spawn3DConfetti(g.position.x, g.position.y + 2.4, g.position.z, 18);
         if (n.joins && !squad.includes(g)) squad.push(g);
       }
       if (!squad.includes(g)) {
-        g.position.y = now < g.userData.greetUntil ? Math.abs(Math.sin(now / 140)) * 0.85 : 0;
+        g.position.y = g.userData.baseY + (now < g.userData.greetUntil ? Math.abs(Math.sin(now / 140)) * 0.85 : 0);
       }
     });
 
     let foundOb = null;
     for (const ob of obstacles) {
-      if (!ob.cleared && Math.abs(heroZ - ob.stopZ) < 2.2) {
+      if (!ob.cleared && Math.abs(heroT - ob.stopT) < 0.006) {
         foundOb = ob.idx;
         if (activeObstacle !== ob.idx) {
           activeObstacle = ob.idx;
           storyPhase = 'puzzle';
-          targetZ = ob.stopZ;
+          targetT = ob.stopT;
           const qClips = getObstacleQuestionClips(ob);
           renderPuzzleHud(ob);
           setTimeout(() => {
@@ -1544,10 +1798,10 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
 
     if (finaleMesh) {
       finaleMesh.rotation.y += finaleOpened ? 0.08 : 0.025;
-      finaleMesh.position.y = 2.0 + Math.sin(now / 260) * 0.25;
+      finaleMesh.position.y = finalePos.y + 2.0 + Math.sin(now / 260) * 0.25;
     }
     partyGroups.forEach((pg, i) => {
-      pg.position.y = Math.abs(Math.sin(now / 220 + i)) * 0.9;
+      pg.position.y = pg.userData.baseY + Math.abs(Math.sin(now / 220 + i)) * 0.9;
     });
 
     if (tapRing && tapRing.material.opacity > 0.01) {
