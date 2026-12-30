@@ -412,25 +412,34 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
   function getObstacleQuestionClips(ob) {
     const p = ob.prob;
     const q = activeQ();
-    if (ob.bonus) {
-      return ['q_bonus_gate_pre', `n_${p.a}`, 'q_bonus_gate_mid', `n_${p.b}`, 'q_bonus_gate_post'];
+    if (ob.idx < 3) {
+      const sn = `s${ob.idx + 1}`;
+      if (ob.stage.op === 'sub') {
+        return [`fq_${q.id}_${sn}_pre`, `n_${p.a}`, `fq_${q.id}_${sn}_mid`, `n_${p.b}`, `fq_${q.id}_${sn}_post`];
+      }
+      return [`fq_${q.id}_${sn}_pre`, `n_${p.a}`, 'n_and', `n_${p.b}`, `fq_${q.id}_${sn}_post`];
     }
-    const sn = `s${ob.idx + 1}`;
+    const kindKey = ob.kind === 'magic_cauldron' ? 'cauldron'
+      : ob.kind === 'tower_stairs' ? 'stairs'
+      : ob.kind === 'feed_friend' ? 'feed'
+      : ob.kind === 'clear_blocker' ? 'blocker'
+      : ob.kind === 'gate' ? 'gate' : 'bridge';
     if (ob.stage.op === 'sub') {
-      return [`fq_${q.id}_${sn}_pre`, `n_${p.a}`, `fq_${q.id}_${sn}_mid`, `n_${p.b}`, `fq_${q.id}_${sn}_post`];
+      return [`fq_cont_${kindKey}_pre`, `n_${p.a}`, `fq_cont_${kindKey}_mid`, `n_${p.b}`, `fq_cont_${kindKey}_post`];
     }
-    return [`fq_${q.id}_${sn}_pre`, `n_${p.a}`, 'n_and', `n_${p.b}`, `fq_${q.id}_${sn}_post`];
+    return [`fq_cont_${kindKey}_pre`, `n_${p.a}`, 'n_and', `n_${p.b}`, `fq_cont_${kindKey}_post`];
   }
 
-  function makeProblem(op) {
-    const level = (profile.skills.addition && profile.skills.addition.level) || 1;
-    const cap = level <= 1 ? 10 : level === 2 ? 12 : 15;
+  // Smoothly escalating 10-step math difficulty curve as each fairytale evolves (Q1..Q10+)!
+  function makeProblem(op, stageIdx = 0) {
+    const tier = Math.min(4, Math.floor(stageIdx / 2)); // 0 (Q1-2), 1 (Q3-4), 2 (Q5-6), 3 (Q7-8), 4 (Q9-10+)
     if (op === 'sub') {
-      const minA = level <= 1 ? 6 : level === 2 ? 8 : 10;
-      const maxA = level <= 1 ? 10 : level === 2 ? 13 : 15;
+      const minA = [6, 8, 10, 11, 12][tier];
+      const maxA = [8, 10, 12, 14, 15][tier];
+      const minB = [2, 2, 3, 3, 4][tier];
       const a = minA + Math.floor(Math.random() * (maxA - minA + 1));
-      const maxB = Math.max(2, a - 2);
-      const b = 2 + Math.floor(Math.random() * (maxB - 1));
+      const maxB = Math.max(minB, Math.min(a - 2, minB + 3 + tier));
+      const b = minB + Math.floor(Math.random() * (maxB - minB + 1));
       const ans = a - b;
       const set = new Set([ans]);
       while (set.size < 4) {
@@ -442,13 +451,25 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
         keys: Array.from(set).sort(() => Math.random() - 0.5),
       };
     }
-    // Always at least 2 + 3 (sum >= 5, both operands >= 2) and harder!
-    const maxA = Math.min(7, cap - 3);
-    const a = 2 + Math.floor(Math.random() * Math.max(1, maxA - 1));
-    const minB = a === 2 ? 3 : 2;
-    const maxB = Math.max(minB, Math.min(8, cap - a));
-    const b = minB + Math.floor(Math.random() * (maxB - minB + 1));
-    return { a, b, op: '+', target: a + b };
+    // Addition: Q1-2 starts at 2+3..4+4 (sum 5..8) and ramps smoothly up to 6+6..8+7 (sum 12..15)!
+    const minSum = [5, 7, 9, 11, 12][tier];
+    const maxSum = [8, 10, 12, 14, 15][tier];
+    const sum = minSum + Math.floor(Math.random() * (maxSum - minSum + 1));
+    const minA = Math.max(2, sum - 8);
+    const maxA = Math.min(8, sum - 2);
+    let a = minA + Math.floor(Math.random() * Math.max(1, maxA - minA + 1));
+    let b = sum - a;
+    if (a === 2 && b === 2) { b = 3; } // never 2+2
+    const ans = a + b;
+    const set = new Set([ans]);
+    while (set.size < 4) {
+      const d = Math.floor(Math.random() * 5) - 2;
+      set.add(Math.max(3, Math.min(18, ans + (d === 0 ? 2 : d))));
+    }
+    return {
+      a, b, op: '+', target: ans,
+      keys: Array.from(set).sort(() => Math.random() - 0.5),
+    };
   }
 
   // World state
@@ -485,11 +506,12 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
   let finaleOrbitT = 0;
   let finaleZ = -152;
 
+  let totalQuestStages = 10;
+
   function updateBag() {
     const q = activeQ();
-    bagEl.innerHTML = q.rescues
-      .map((_, i) => `<span class="bag-slot ${bagItems[i] ? 'filled' : ''}">${bagItems[i] || '❔'}</span>`)
-      .join('');
+    const solved = bagItems.filter(Boolean).length;
+    bagEl.innerHTML = `<span class="bag-slot filled" style="width:auto;padding:0 12px;font-size:1.1rem;font-weight:900;">${q.icon} ${solved} / ${totalQuestStages}</span>`;
   }
 
   function updateMinimap() {
@@ -823,10 +845,10 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     const skyTex = loadTex(q.skyPano);
     skyTex.wrapS = THREE.RepeatWrapping;
     const skyDome = new THREE.Mesh(
-      new THREE.SphereGeometry(290, 32, 20),
+      new THREE.SphereGeometry(520, 32, 20),
       new THREE.MeshBasicMaterial({ map: skyTex, color: q.skyTint, side: THREE.BackSide, fog: false })
     );
-    skyDome.position.set(0, 12, -90);
+    skyDome.position.set(0, 12, -190);
     scene.add(skyDome);
 
     // Quest-specific lighting
@@ -836,20 +858,22 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     sun.position.set(18, 34, 22);
     scene.add(sun);
 
+    // Minimum 10 questions per fairytale story (growing up to 12 on later quests)!
     const extraStages = Math.min(2, Math.floor((profile.questsCompleted || 0) / 3));
-    finaleZ = -152 - extraStages * 36;
+    totalQuestStages = 10 + extraStages;
+    finaleZ = -(38 + totalQuestStages * 32);
 
     // Textured 3D Ground Plane tinted to this quest's unique biome!
     const groundTex = loadTex(q.groundTex);
     groundTex.wrapS = THREE.RepeatWrapping;
     groundTex.wrapT = THREE.RepeatWrapping;
-    groundTex.repeat.set(22, 34);
+    groundTex.repeat.set(22, 56);
     groundMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(260, 440),
+      new THREE.PlaneGeometry(260, 720),
       new THREE.MeshStandardMaterial({ map: groundTex, color: q.grassTint, roughness: 0.92 })
     );
     groundMesh.rotation.x = -Math.PI / 2;
-    groundMesh.position.set(0, 0, -110);
+    groundMesh.position.set(0, 0, -240);
     scene.add(groundMesh);
 
     // 3D Cobblestone Road + Curbs + Glowing Lanterns
@@ -886,7 +910,7 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
 
     // Rolling 3D Hills along the flanks
     const hillMat = new THREE.MeshStandardMaterial({ color: q.hillHex, roughness: 0.9 });
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 42; i++) {
       const side = i % 2 === 0 ? -1 : 1;
       const r = 10 + (i % 4) * 3;
       const hill = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), hillMat);
@@ -896,7 +920,7 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     }
 
     // Unique 3D Scenery Props lining BOTH sides of the road for this specific quest!
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 72; i++) {
       const z = -6 - i * 6.5;
       if (z < finaleZ - 14) break;
       const side = i % 2 === 0 ? -1 : 1;
@@ -910,37 +934,36 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     clouds3D = [];
     ambientParticles = [];
     const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, transparent: true, opacity: 0.85 });
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 24; i++) {
       const cg = new THREE.Group();
       const s1 = new THREE.Mesh(new THREE.SphereGeometry(2.1, 10, 8), cloudMat);
       const s2 = new THREE.Mesh(new THREE.SphereGeometry(1.5, 10, 8), cloudMat); s2.position.set(1.7, -0.2, 0);
       const s3 = new THREE.Mesh(new THREE.SphereGeometry(1.4, 10, 8), cloudMat); s3.position.set(-1.6, -0.25, 0);
       cg.add(s1, s2, s3);
-      cg.position.set((Math.random() - 0.5) * 65, 14 + Math.random() * 8, -i * 16 - 10);
+      cg.position.set((Math.random() - 0.5) * 65, 14 + Math.random() * 8, -i * 18 - 10);
       scene.add(cg);
       clouds3D.push(cg);
     }
 
     const pGeo = new THREE.SphereGeometry(0.18, 6, 6);
     const pMat = new THREE.MeshBasicMaterial({ color: q.lanternHex, transparent: true, opacity: 0.85 });
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 70; i++) {
       const pt = new THREE.Mesh(pGeo, pMat);
       pt.position.set((Math.random() - 0.5) * 26, 0.8 + Math.random() * 9, -Math.random() * Math.abs(finaleZ));
       scene.add(pt);
       ambientParticles.push({ mesh: pt, vy: q.propStyle === 'snow_icicles' ? -0.04 : 0.025, phase: Math.random() * 6.28 });
     }
 
-    // Spinning 3D Golden Star Coins along the road
+    // Spinning 3D Golden Star Coins along the full 10-question road
     starCoins3D = [];
     const starGeo = new THREE.OctahedronGeometry(0.62, 0);
     const starMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.35, metalness: 0.5, roughness: 0.2 });
-    const coinZs = [-10, -19, -29, -58, -69, -76, -99, -108, -135, -142];
-    coinZs.forEach((cz, idx) => {
+    for (let cz = -10, idx = 0; cz > finaleZ + 12; cz -= 16, idx++) {
       const coin = new THREE.Mesh(starGeo, starMat);
       coin.position.set(0, idx % 3 === 1 ? 3.2 : 1.5, cz);
       scene.add(coin);
       starCoins3D.push({ mesh: coin, got: false });
-    });
+    }
 
     // Story NPCs along the road
     npcGroups = [];
@@ -953,33 +976,24 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
       npcGroups.push(g);
     });
 
-    // Rescuable Friends + 3 Unique Modular 3D Setpieces for this quest!
+    // Build all 10+ Escalating Fairytale Chapters along the 3D road!
     babyShark3D = null;
-    const stageZs = [-49, -88, -124];
-    const rescueMeshes = q.rescues.map((r, i) => {
-      const g = makeCharacter3D(r.img, r.h);
-      g.position.set(1.8, 0, stageZs[i] - 7);
-      scene.add(g);
-      return g;
-    });
-
-    obstacles = q.stages.map((st, idx) => {
-      const prob = makeProblem(st.op);
-      const ob = buildStageSetpiece3D(st, stageZs[idx], prob, idx, rescueMeshes[idx]);
-      ob.afterClip = `fq_${q.id}_after_${idx + 1}`;
-      return ob;
-    });
-
-    // Bonus progressively longer gates for experienced players!
-    for (let ex = 0; ex < extraStages; ex++) {
-      const gz = -158 - ex * 36;
-      const bonusStage = { kind: 'gate', op: 'sub', icon: '⭐', subIcon: '✨', colorHex: q.curbHex };
-      const bonusFriend = makeCharacter3D(ex === 0 ? 'assets/img/mascot_pikachu.png' : 'assets/img/mascot_skye.png', 2.1);
-      bonusFriend.position.set(1.8, 0, gz - 6);
-      scene.add(bonusFriend);
-      const ob = buildStageSetpiece3D(bonusStage, gz, makeProblem('sub'), 2, bonusFriend);
-      ob.bonus = true;
-      ob.afterClip = `fq_${q.id}_after_3`;
+    obstacles = [];
+    for (let idx = 0; idx < totalQuestStages; idx++) {
+      const st = q.stages[idx % q.stages.length];
+      const sz = -(42 + idx * 32);
+      const rDef = q.rescues[idx % q.rescues.length];
+      const rMesh = idx < 3 ? makeCharacter3D(rDef.img, rDef.h) : null;
+      if (rMesh) {
+        rMesh.position.set(1.8, 0, sz - 7);
+        scene.add(rMesh);
+      }
+      const prob = makeProblem(st.op, idx);
+      const ob = buildStageSetpiece3D(st, sz, prob, idx, rMesh);
+      if (idx === 0) ob.afterClip = `fq_${q.id}_after_1`;
+      else if (idx === 1) ob.afterClip = `fq_${q.id}_after_2`;
+      else if (idx === totalQuestStages - 1) ob.afterClip = `fq_${q.id}_after_3`;
+      else ob.afterClip = `fq_mid_after_${((idx - 2) % 6) + 1}`;
       obstacles.push(ob);
     }
 
@@ -1078,7 +1092,7 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     const isSub = ob.stage.op === 'sub';
     const eq = isSub
       ? `${ob.prob.a} − ${ob.prob.b} = ?`
-      : `${ob.prob.a} + ${ob.prob.b} = ${ob.placed > 0 ? ob.placed : '?'}`;
+      : `${ob.prob.a} + ${ob.prob.b} = ?`;
     const itemIcon = ob.stage.icon;
     const subIcon = ob.stage.subIcon || '✨';
     const dots = isSub
@@ -1086,11 +1100,9 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
       : `${itemIcon.repeat(Math.min(ob.prob.a, 8))} + ${itemIcon.repeat(Math.min(ob.prob.b, 8))}`;
 
     const btnIcon = ob.kind === 'gate' ? '🔑' : itemIcon;
-    const btnsHtml = isSub
-      ? ob.prob.keys
-          .map((v) => `<button type="button" class="q3-tok-btn q3-key-btn" data-val="${v}">${btnIcon} ${v}</button>`)
-          .join('')
-      : `<button type="button" class="q3-tok-btn q3-add-btn" id="q3-place-one">${itemIcon} +1</button>`;
+    const btnsHtml = ob.prob.keys
+      .map((v) => `<button type="button" class="q3-tok-btn q3-key-btn" data-val="${v}">${btnIcon} ${v}</button>`)
+      .join('');
 
     puzzleHud.innerHTML = `
       <div class="q3-eq-row">
@@ -1100,41 +1112,33 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
       <div class="q3-btn-row">${btnsHtml}</div>
     `;
 
-    if (isSub) {
-      puzzleHud.querySelectorAll('.q3-key-btn').forEach((btn) => {
-        btn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          const val = Number(btn.getAttribute('data-val'));
-          if (val === ob.prob.target) {
-            clearObstacle3D(ob);
-          } else {
-            btn.disabled = true;
-            btn.style.opacity = '0.35';
-            playSfx('tryagain', state.settings.soundEnabled, { themeId: q.realm });
-            speak(String(val), { enabled: state.settings.speechEnabled, character: q.realm });
-          }
-        });
-      });
-    } else {
-      puzzleHud.querySelector('#q3-place-one').addEventListener('click', (e) => {
+    puzzleHud.querySelectorAll('.q3-key-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
         e.stopPropagation();
         if (ob.cleared) return;
-        const idx = ob.placed;
-        ob.placed += 1;
-        if (ob.planks && ob.planks[idx]) {
-          ob.planks[idx].material.opacity = 1.0;
-          ob.planks[idx].scale.set(1.12, 1.35, 1.12);
-        }
-        spawn3DConfetti(0, 1.4, ob.z, 16);
-        playSfx(ob.kind === 'feed_friend' ? 'chomp' : 'count', state.settings.soundEnabled, { step: idx, themeId: q.realm });
-        speak(String(idx + 1), { enabled: state.settings.speechEnabled, character: q.realm, isCount: true });
-        if (ob.placed >= ob.prob.target) {
+        const val = Number(btn.getAttribute('data-val'));
+        if (val === ob.prob.target) {
+          // Cascade all 3D planks/orbs/steps into place with celebratory chimes!
+          if (ob.planks && ob.planks.length) {
+            ob.planks.forEach((pl, i) => {
+              setTimeout(() => {
+                if (destroyed) return;
+                pl.material.opacity = 1.0;
+                pl.scale.set(1.12, 1.35, 1.12);
+                spawn3DConfetti(0, 1.4, ob.z, 8);
+                playSfx('count', state.settings.soundEnabled, { step: i, themeId: q.realm });
+              }, i * 90);
+            });
+          }
           clearObstacle3D(ob);
         } else {
-          renderPuzzleHud(ob);
+          btn.disabled = true;
+          btn.style.opacity = '0.35';
+          playSfx('tryagain', state.settings.soundEnabled, { themeId: q.realm });
+          speak(String(val), { enabled: state.settings.speechEnabled, character: q.realm });
         }
       });
-    }
+    });
   }
 
   function clearObstacle3D(ob) {
@@ -1148,10 +1152,10 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     onSave();
     starsEl.textContent = `⭐ ${profile.stars}`;
 
-    const r = q.rescues[Math.min(ob.idx, q.rescues.length - 1)];
+    const r = q.rescues[ob.idx % q.rescues.length];
     bagItems[ob.idx] = r.item;
     updateBag();
-    squad.push(ob.rescueMesh);
+    if (ob.rescueMesh && !squad.includes(ob.rescueMesh)) squad.push(ob.rescueMesh);
 
     spawn3DConfetti(0, 2.2, ob.z, 55);
     playSfx('correct', state.settings.soundEnabled, { themeId: q.realm });

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'magic-math-friends-v71';
+const CACHE_NAME = 'magic-math-friends-v72';
 const CORE_ASSETS = [
   './',
   './index.html',
