@@ -64,14 +64,14 @@ function triggerConfetti(emojis = ['⭐', '💖', '🎉', '✨', '🌈']) {
 }
 
 let familyVisitorTimer = null;
-let familyVisitorRemoveTimer = null;
+let familyVisitorTimers = new Set();
 let familyVisitorDeck = [];
 
 function stopFamilyVisitors() {
   clearTimeout(familyVisitorTimer);
-  clearTimeout(familyVisitorRemoveTimer);
   familyVisitorTimer = null;
-  familyVisitorRemoveTimer = null;
+  familyVisitorTimers.forEach((t) => clearTimeout(t));
+  familyVisitorTimers.clear();
 }
 
 function getFamilyVisitorCast() {
@@ -110,80 +110,104 @@ function startFamilyVisitors(expectedView) {
   const stage = appEl.querySelector('#family-visitor-stage');
   if (!stage) return;
 
-  const spawnOne = () => {
-    if (view !== expectedView || !document.body.contains(stage)) return;
-    stage.innerHTML = '';
-    const v = nextFamilyVisitor();
-    const fromLeft = Math.random() < 0.5;
-    const el = document.createElement('button');
-    el.type = 'button';
-    el.setAttribute('aria-label', v.name);
-    el.title = v.name;
-
-    if (v.kind === 'dog') {
-      el.className = `family-visitor visitor-dog ${fromLeft ? 'trot-ltr' : 'trot-rtl'}`;
-      el.innerHTML = `
-        <span class="visitor-sparkle">${v.badge}</span>
-        <img class="visitor-dog-img" src="${v.img}" alt="${v.name}" draggable="false" />
-      `;
-    } else if (v.kind === 'cutout') {
-      el.className = `family-visitor visitor-cutout ${fromLeft ? 'peek-left' : 'peek-right'}`;
-      el.innerHTML = `
-        <span class="visitor-sparkle">${v.badge}</span>
-        <img class="visitor-cutout-img" src="${v.img}" alt="${v.name}" draggable="false" />
-      `;
-    } else {
-      el.className = `family-visitor visitor-medallion ${fromLeft ? 'peek-left' : 'peek-right'}`;
-      el.innerHTML = `
-        <span class="visitor-sparkle">${v.badge}</span>
-        <img class="visitor-medallion-img" src="${v.img}" alt="${v.name}" draggable="false" />
-      `;
-    }
-
-    let stayMs = v.kind === 'dog' ? 9200 : 6200;
-    let cheered = false;
-    el.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const imgEl = el.querySelector('img');
-      if (imgEl && v.cheerImg) imgEl.src = v.cheerImg;
-      el.classList.remove('visitor-cheering');
-      void el.offsetWidth;
-      el.classList.add('visitor-cheering');
-      if (v.animal) {
-        playAnimalSound(v.animal, state.settings.soundEnabled);
-        triggerConfetti(['🐾', '💖', '⭐', '✨']);
-      } else {
-        playSfx('sticker', state.settings.soundEnabled);
-        triggerConfetti(['💖', '⭐', '✨', '🌈']);
-      }
-      speak('', { enabled: state.settings.speechEnabled, clipId: v.clip });
-      if (!cheered && v.kind !== 'dog') {
-        cheered = true;
-        clearTimeout(familyVisitorRemoveTimer);
-        familyVisitorRemoveTimer = setTimeout(finishVisitor, 2600);
-      }
-    });
-
-    stage.appendChild(el);
-
-    const finishVisitor = () => {
-      if (view !== expectedView || !document.body.contains(stage)) return;
-      if (v.kind !== 'dog') {
-        el.classList.add('visitor-leaving');
-        setTimeout(() => { if (el.parentNode) el.remove(); }, 550);
-      } else if (el.parentNode) {
-        el.remove();
-      }
-      // Occasional surprise cadence: next visitor arrives in 6.5–11 seconds
-      const nextDelay = 6500 + Math.floor(Math.random() * 4500);
-      familyVisitorTimer = setTimeout(spawnOne, nextDelay);
-    };
-
-    familyVisitorRemoveTimer = setTimeout(finishVisitor, stayMs);
+  const scheduleTimer = (fn, ms) => {
+    const id = setTimeout(() => {
+      familyVisitorTimers.delete(id);
+      fn();
+    }, ms);
+    familyVisitorTimers.add(id);
+    return id;
   };
 
-  // First friendly family/dog visitor peeks in shortly after opening the screen!
-  familyVisitorTimer = setTimeout(spawnOne, 2200);
+  const spawnOne = () => {
+    if (view !== expectedView || !document.body.contains(stage)) return;
+    // Allow up to 2 lively visitors overlapping (e.g., family member waving + dog trotting, or left & right corners!)
+    const activeNodes = Array.from(stage.querySelectorAll('.family-visitor:not(.visitor-leaving)'));
+    if (activeNodes.length < 2) {
+      const v = nextFamilyVisitor();
+      const leftTaken = activeNodes.some((n) => n.classList.contains('peek-left'));
+      const rightTaken = activeNodes.some((n) => n.classList.contains('peek-right'));
+      const fromLeft = v.kind === 'dog'
+        ? Math.random() < 0.5
+        : leftTaken && !rightTaken
+          ? false
+          : rightTaken && !leftTaken
+            ? true
+            : Math.random() < 0.5;
+
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.setAttribute('aria-label', v.name);
+      el.title = v.name;
+
+      if (v.kind === 'dog') {
+        el.className = `family-visitor visitor-dog ${fromLeft ? 'trot-ltr' : 'trot-rtl'}`;
+        el.innerHTML = `
+          <span class="visitor-sparkle">${v.badge}</span>
+          <img class="visitor-dog-img" src="${v.img}" alt="${v.name}" draggable="false" />
+        `;
+      } else if (v.kind === 'cutout') {
+        el.className = `family-visitor visitor-cutout ${fromLeft ? 'peek-left' : 'peek-right'}`;
+        el.innerHTML = `
+          <span class="visitor-sparkle">${v.badge}</span>
+          <img class="visitor-cutout-img" src="${v.img}" alt="${v.name}" draggable="false" />
+        `;
+      } else {
+        el.className = `family-visitor visitor-medallion ${fromLeft ? 'peek-left' : 'peek-right'}`;
+        el.innerHTML = `
+          <span class="visitor-sparkle">${v.badge}</span>
+          <img class="visitor-medallion-img" src="${v.img}" alt="${v.name}" draggable="false" />
+        `;
+      }
+
+      const stayMs = v.kind === 'dog' ? 7400 : 4800;
+      let cheered = false;
+      let leaveTimer = null;
+
+      const finishVisitor = () => {
+        if (!el.parentNode) return;
+        if (v.kind !== 'dog') {
+          el.classList.add('visitor-leaving');
+          scheduleTimer(() => { if (el.parentNode) el.remove(); }, 500);
+        } else {
+          el.remove();
+        }
+      };
+
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const imgEl = el.querySelector('img');
+        if (imgEl && v.cheerImg) imgEl.src = v.cheerImg;
+        el.classList.remove('visitor-cheering');
+        void el.offsetWidth;
+        el.classList.add('visitor-cheering');
+        if (v.animal) {
+          playAnimalSound(v.animal, state.settings.soundEnabled);
+          triggerConfetti(['🐾', '💖', '⭐', '✨']);
+        } else {
+          playSfx('sticker', state.settings.soundEnabled);
+          triggerConfetti(['💖', '⭐', '✨', '🌈']);
+        }
+        speak('', { enabled: state.settings.speechEnabled, clipId: v.clip });
+        if (!cheered && v.kind !== 'dog') {
+          cheered = true;
+          clearTimeout(leaveTimer);
+          familyVisitorTimers.delete(leaveTimer);
+          leaveTimer = scheduleTimer(finishVisitor, 2400);
+        }
+      });
+
+      stage.appendChild(el);
+      leaveTimer = scheduleTimer(finishVisitor, stayMs);
+    }
+
+    // Frequent, lively family & dog cadence: new visitor every 2.2–3.5 seconds!
+    const nextDelay = 2200 + Math.floor(Math.random() * 1300);
+    familyVisitorTimer = setTimeout(spawnOne, nextDelay);
+  };
+
+  // First family/dog visitor arrives almost immediately (0.55s) so the screen feels alive right away!
+  familyVisitorTimer = setTimeout(spawnOne, 550);
 }
 
 let cameoTimer = null;

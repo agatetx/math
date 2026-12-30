@@ -3804,12 +3804,12 @@ html, body {
 
 .visitor-dog.trot-ltr {
   left: -150px;
-  animation: dogRunLTR 9.2s linear forwards;
+  animation: dogRunLTR 7.4s linear forwards;
 }
 
 .visitor-dog.trot-rtl {
   left: -150px;
-  animation: dogRunRTL 9.2s linear forwards;
+  animation: dogRunRTL 7.4s linear forwards;
 }
 
 .visitor-dog.trot-rtl .visitor-dog-img {
