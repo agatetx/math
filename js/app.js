@@ -36,6 +36,32 @@ const modalRoot = document.getElementById('modal-root');
 let state = loadState();
 let view = 'welcome'; // 'welcome' | 'home' | 'allgames' | 'play' | 'world' | ...
 let session = null;
+let pendingQuestIndex = null;
+
+// Support direct shareable links: ?quest (or ?quest=1..10 / ?quest=q1..q10), optional &child=naomi|nina, &lite=1
+(function parseDeepLink() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const childParam = (params.get('child') || '').toLowerCase();
+    if (childParam === 'naomi' || childParam === 'nina') {
+      state.activeProfileId = childParam;
+    }
+    if (params.get('lite') === '1' || params.get('lite') === 'true') {
+      state.settings.lightweightMode = true;
+    }
+    if (params.has('quest') || params.get('view') === 'quest') {
+      const rawQ = (params.get('quest') || '').trim().toLowerCase().replace(/^q/, '');
+      const num = parseInt(rawQ, 10);
+      if (num >= 1 && num <= 10) {
+        pendingQuestIndex = num - 1;
+        if (!childParam) {
+          state.activeProfileId = num <= 5 ? 'naomi' : 'nina';
+        }
+      }
+      view = 'quest';
+    }
+  } catch (_) {}
+})();
 
 function applyThemeVars(theme) {
   const root = document.documentElement.style;
@@ -1202,8 +1228,17 @@ function render() {
     const theme = THEMES[profile.theme] || THEMES.unicorn;
     applyThemeVars(theme);
     setTouchFxTheme(theme.id);
+    const startIdx = pendingQuestIndex;
+    pendingQuestIndex = null;
     renderStoryQuest3D(appEl, state, profile, {
+      initialQuestIndex: startIdx,
       onBack: () => {
+        try {
+          const u = new URL(window.location.href);
+          u.searchParams.delete('quest');
+          u.searchParams.delete('view');
+          window.history.replaceState(null, '', u.pathname + (u.searchParams.toString() ? `?${u.searchParams.toString()}` : ''));
+        } catch (_) {}
         view = 'home';
         render();
       },

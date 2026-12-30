@@ -274,17 +274,29 @@ const QUESTS_10 = [
   },
 ];
 
-export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCelebrate }) {
+export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCelebrate, initialQuestIndex = null }) {
   const theme = THEMES[profile.theme] || THEMES.unicorn;
   if (!Array.isArray(profile.completedQuests)) profile.completedQuests = [];
   let currentQuestIndex = theme.id === 'dino' ? 5 : 0;
-  // Auto-start on the next uncompleted quest in the player's preferred realm!
-  const realmStart = theme.id === 'dino' ? 5 : 0;
-  for (let i = 0; i < 5; i++) {
-    if (!profile.completedQuests.includes(QUESTS_10[realmStart + i].id)) {
-      currentQuestIndex = realmStart + i;
-      break;
+  if (Number.isInteger(initialQuestIndex) && initialQuestIndex >= 0 && initialQuestIndex < QUESTS_10.length) {
+    currentQuestIndex = initialQuestIndex;
+  } else {
+    // Auto-start on the next uncompleted quest in the player's preferred realm!
+    const realmStart = theme.id === 'dino' ? 5 : 0;
+    for (let i = 0; i < 5; i++) {
+      if (!profile.completedQuests.includes(QUESTS_10[realmStart + i].id)) {
+        currentQuestIndex = realmStart + i;
+        break;
+      }
     }
+  }
+
+  function syncQuestUrl() {
+    try {
+      const u = new URL(window.location.href);
+      u.searchParams.set('quest', String((currentQuestIndex % QUESTS_10.length) + 1));
+      window.history.replaceState(null, '', u.pathname + '?' + u.searchParams.toString());
+    } catch (_) {}
   }
 
   let destroyed = false;
@@ -1206,6 +1218,7 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
 
   function build3DWorld() {
     disposeScene();
+    syncQuestUrl();
     const q = activeQ();
     if (state.settings.lightweightMode) activeTier = 0;
     const buildLite = activeTier === 0;
