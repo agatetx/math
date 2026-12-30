@@ -150,7 +150,7 @@ async function loadAudioBuffer(clipName) {
   const ctx = getCtx();
   if (!ctx) return null;
 
-  const p = fetch(`assets/audio/${clipName}.mp3?v=68`)
+  const p = fetch(`assets/audio/${clipName}.mp3?v=69`)
     .then((res) => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return res.arrayBuffer();
@@ -408,9 +408,16 @@ function stopActiveSources() {
   activeVoiceSources = [];
 }
 
-async function playClipSequence(clipIds, mySeq, interrupt) {
+async function playClipSequence(clipIds, mySeq, interrupt, onEnd = null) {
+  const finish = () => {
+    if (onEnd) {
+      const cb = onEnd;
+      onEnd = null;
+      cb();
+    }
+  };
   const ctx = getCtx();
-  if (!ctx) return;
+  if (!ctx) { finish(); return; }
   if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
 
   emitSpeaking(true);
@@ -419,11 +426,13 @@ async function playClipSequence(clipIds, mySeq, interrupt) {
     const buffers = (await Promise.all(clipIds.map((id) => loadAudioBuffer(id).catch(() => null)))).filter(Boolean);
     if (!buffers.length || (interrupt && mySeq !== voiceSeq)) {
       if (mySeq === voiceSeq) emitSpeaking(false);
+      finish();
       return;
     }
     if (ctx.state === 'suspended') await ctx.resume().catch(() => {});
 
     let startAt = ctx.currentTime + 0.015;
+    let totalDur = 0;
     const sources = [];
     for (const buf of buffers) {
       const src = ctx.createBufferSource();
@@ -435,22 +444,32 @@ async function playClipSequence(clipIds, mySeq, interrupt) {
       src.start(startAt);
       sources.push(src);
       startAt += buf.duration + 0.035;
+      totalDur += buf.duration + 0.035;
     }
     activeVoiceSources = sources;
+    const safetyTimer = setTimeout(() => {
+      if (mySeq === voiceSeq) finish();
+    }, Math.ceil(totalDur * 1000) + 1200);
     const lastSrc = sources[sources.length - 1];
     lastSrc.onended = () => {
+      clearTimeout(safetyTimer);
       if (mySeq === voiceSeq) {
         activeVoiceSources = [];
         emitSpeaking(false);
+        finish();
       }
     };
   } catch {
     if (mySeq === voiceSeq) emitSpeaking(false);
+    finish();
   }
 }
 
-export function speak(text, { enabled = true, character = 'unicorn', clipId = null, clipIds = null, interrupt = true, isCount = false } = {}) {
-  if (!enabled || (!text && !clipId && !(clipIds && clipIds.length))) return;
+export function speak(text, { enabled = true, character = 'unicorn', clipId = null, clipIds = null, interrupt = true, isCount = false, onEnd = null } = {}) {
+  if (!enabled || (!text && !clipId && !(clipIds && clipIds.length))) {
+    if (onEnd) setTimeout(onEnd, 1400);
+    return;
+  }
 
   // Debounce rapid counting taps so audio never sounds choppy
   if (isCount) {
@@ -463,12 +482,13 @@ export function speak(text, { enabled = true, character = 'unicorn', clipId = nu
   if (seq && seq.length) {
     const mySeq = ++voiceSeq;
     if (interrupt) stopActiveSources();
-    playClipSequence(seq, mySeq, interrupt);
+    playClipSequence(seq, mySeq, interrupt, onEnd);
     return;
   }
 
   // Never use browser TTS — play a cute melodic chirp if an unrecognized string ever arrives!
   playCharacterChirp(character, true);
+  if (onEnd) setTimeout(onEnd, 900);
 }
 
 export function stopSpeaking() {

@@ -137,7 +137,6 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     </div>
     <div id="q3-puzzle-hud" class="q3-puzzle-hud" style="display:none;"></div>
     <div class="q3-controls">
-      <button type="button" class="q3-fab q3-walk-fab" id="q3-walk" aria-label="Walk Forward">🐾</button>
       <button type="button" class="q3-fab q3-jump-fab" id="q3-jump" aria-label="Super Jump">⚡</button>
     </div>
   `;
@@ -252,7 +251,8 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
   let heroX = 0, heroZ = 0, targetX = 0, targetZ = 0;
   let heroJumpY = 0, heroJumpVy = 0, heroHappyUntil = 0;
   let walkPhase = 0;
-  let holdingWalk = false;
+  let storyPhase = 'intro'; // 'intro' | 'walking' | 'dialogue' | 'puzzle' | 'finale_wait' | 'finale_party'
+  let worldBuildGen = 0;
 
   let groundMesh;
   let clouds3D = [];
@@ -685,6 +685,9 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     scene.add(heroGroup);
 
     // Reset state
+    worldBuildGen += 1;
+    const myGen = worldBuildGen;
+    storyPhase = 'intro';
     heroX = 0; heroZ = 0; targetX = 0; targetZ = 0;
     heroJumpY = 0; heroJumpVy = 0;
     squad = [];
@@ -725,9 +728,21 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     updateMinimap();
     const introClip = `narr_${sk}_intro`;
     lastSpoken = introClip;
-    showSpeaker(q.heroIdle, 9000);
+    showSpeaker(q.heroIdle, 18000);
     playSfx('hop', state.settings.soundEnabled, { themeId: qid });
-    speak('', { enabled: state.settings.speechEnabled, clipId: introClip });
+    speak('', {
+      enabled: state.settings.speechEnabled,
+      clipId: introClip,
+      onEnd: () => {
+        if (!destroyed && myGen === worldBuildGen && storyPhase === 'intro') {
+          setTimeout(() => {
+            if (!destroyed && myGen === worldBuildGen && storyPhase === 'intro') {
+              storyPhase = 'walking';
+            }
+          }, 350);
+        }
+      },
+    });
   }
 
   function getMinAllowedZ() {
@@ -743,7 +758,9 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     heroHappyUntil = performance.now() + 750;
     spawn3DConfetti(heroX, 0.6, heroZ, 12);
     playSfx('hop', state.settings.soundEnabled, { themeId: qid });
-    targetZ = Math.max(getMinAllowedZ(), Math.min(targetZ, heroZ - 6));
+    if (storyPhase === 'walking') {
+      targetZ = Math.max(getMinAllowedZ(), Math.min(targetZ, heroZ - 6));
+    }
   }
 
   function renderPuzzleHud(ob) {
@@ -835,24 +852,39 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     playAnimalSound(r.animal, state.settings.soundEnabled);
     if (onCelebrate) onCelebrate(qid);
 
+    const myGen = worldBuildGen;
+    storyPhase = 'dialogue';
     setTimeout(() => {
-      if (!destroyed) {
+      if (!destroyed && myGen === worldBuildGen) {
         const nextStory = ob.afterClip || r.clip;
         lastSpoken = nextStory;
-        showSpeaker(r.img, 6500);
-        speak('', { enabled: state.settings.speechEnabled, clipId: nextStory });
+        showSpeaker(r.img, 14000);
+        speak('', {
+          enabled: state.settings.speechEnabled,
+          clipId: nextStory,
+          onEnd: () => {
+            if (!destroyed && myGen === worldBuildGen && storyPhase === 'dialogue') {
+              setTimeout(() => {
+                if (!destroyed && myGen === worldBuildGen && storyPhase === 'dialogue') {
+                  storyPhase = 'walking';
+                }
+              }, 400);
+            }
+          },
+        });
       }
     }, 450);
 
-    // Triumphantly march forward across the newly opened 3D path!
+    // Triumphantly march across the newly opened 3D path while the narrator tells the next beat!
     setTimeout(() => {
-      if (!destroyed) targetZ = Math.max(getMinAllowedZ(), ob.z - 12);
-    }, 750);
+      if (!destroyed && myGen === worldBuildGen) targetZ = Math.max(getMinAllowedZ(), ob.z - 6);
+    }, 650);
   }
 
   function openFinale3D() {
     const q = QUEST_3D[qid];
     finaleOpened = true;
+    storyPhase = 'finale_party';
     heroHappyUntil = performance.now() + 12000;
     profile.stars += 5;
     profile.totalSolved += 1;
@@ -954,29 +986,17 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
       }
     }
 
-    // 4. Raycast onto 3D ground -> Walk Hero there in 3D!
+    // 4. Raycast onto 3D ground -> playful left/right steer + sparkle ring (story still evolves itself!)
     const hits = raycaster.intersectObject(groundMesh, false);
     if (hits.length > 0) {
       const pt = hits[0].point;
       targetX = Math.max(-2.6, Math.min(2.6, pt.x));
-      targetZ = Math.min(2, Math.max(getMinAllowedZ(), pt.z));
-      tapRing.position.set(targetX, 0.18, targetZ);
+      tapRing.position.set(targetX, 0.18, Math.min(2, Math.max(getMinAllowedZ(), pt.z)));
       tapRing.material.opacity = 0.95;
       tapRing.scale.set(0.6, 0.6, 0.6);
       playSfx('tap', state.settings.soundEnabled, { themeId: qid });
     }
   });
-
-  // Tap OR hold 🐾 button to smoothly trot forward in 3D!
-  const walkBtn = root.querySelector('#q3-walk');
-  walkBtn.addEventListener('pointerdown', (e) => {
-    e.stopPropagation();
-    holdingWalk = true;
-    targetZ = Math.max(getMinAllowedZ(), heroZ - 14);
-    playSfx('tap', state.settings.soundEnabled, { themeId: qid });
-  });
-  window.addEventListener('pointerup', () => { holdingWalk = false; });
-  window.addEventListener('pointercancel', () => { holdingWalk = false; });
 
   root.querySelector('#q3-jump').addEventListener('click', (e) => {
     e.stopPropagation();
@@ -1032,8 +1052,15 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     if (destroyed) return;
     const q = QUEST_3D[qid];
 
-    if (holdingWalk) {
-      targetZ = Math.max(getMinAllowedZ(), heroZ - 6);
+    // Auto-evolving fairytale journey: hero trots forward automatically until a story beat or math question!
+    if (storyPhase === 'walking') {
+      const minZ = getMinAllowedZ();
+      targetZ = Math.max(minZ, heroZ - 5);
+      targetX += (0 - targetX) * 0.02;
+      if (Math.abs(heroZ - (finaleZ + 4)) < 1.5 && obstacles.every((o) => o.cleared)) {
+        storyPhase = 'finale_wait';
+        heroHappyUntil = now + 4000;
+      }
     }
 
     // Hero 3D movement + Super Jump gravity
@@ -1043,10 +1070,10 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
     let moving = false;
     if (dist > 0.18) {
       moving = true;
-      const spd = Math.min(dist, 0.24);
+      const spd = Math.min(dist, storyPhase === 'walking' ? 0.17 : 0.22);
       heroX += (dx / dist) * spd;
       heroZ += (dz / dist) * spd;
-      walkPhase += 0.3;
+      walkPhase += 0.26;
     } else {
       walkPhase += 0.05;
     }
@@ -1142,16 +1169,31 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
       babyShark3D.position.y = 0.2 + Math.sin(now / 260) * 0.18 + (jumping ? Math.abs(Math.sin(now / 140)) * 2.6 : 0);
     }
 
-    // Auto-greet nearby 3D NPCs & let PAW Patrol allies (Skye/Chase) join your 3D Squad immediately!
+    // Auto-greet nearby 3D NPCs: brief story pause while they speak, then automatically keep journeying!
     q.npcs.forEach((n, idx) => {
       const g = npcGroups[idx];
-      if (!npcSpoken.has(idx) && Math.abs(heroZ - n.z) < 5.5) {
+      if (storyPhase === 'walking' && !npcSpoken.has(idx) && Math.abs(heroZ - n.z) < 4.6) {
         npcSpoken.add(idx);
-        g.userData.greetUntil = now + 2600;
+        storyPhase = 'dialogue';
+        targetZ = heroZ;
+        const myGen = worldBuildGen;
+        g.userData.greetUntil = now + 3200;
         lastSpoken = n.clip;
-        showSpeaker(n.img, 4200);
+        showSpeaker(n.img, 8000);
         playAnimalSound(n.animal, state.settings.soundEnabled);
-        speak('', { enabled: state.settings.speechEnabled, clipId: n.clip });
+        speak('', {
+          enabled: state.settings.speechEnabled,
+          clipId: n.clip,
+          onEnd: () => {
+            if (!destroyed && myGen === worldBuildGen && storyPhase === 'dialogue') {
+              setTimeout(() => {
+                if (!destroyed && myGen === worldBuildGen && storyPhase === 'dialogue') {
+                  storyPhase = 'walking';
+                }
+              }, 350);
+            }
+          },
+        });
         spawn3DConfetti(n.x, 2.4, n.z, 18);
         if (n.joins && !squad.includes(g)) {
           squad.push(g);
@@ -1162,21 +1204,23 @@ export function renderStoryQuest3D(root, state, profile, { onBack, onSave, onCel
       }
     });
 
-    // Check active 3D Obstacle proximity
+    // Check active 3D Obstacle proximity — the ONLY place the quest waits for the player to solve a question!
     let foundOb = null;
     for (const ob of obstacles) {
-      if (!ob.cleared && Math.abs(heroZ - ob.stopZ) < 4.5) {
+      if (!ob.cleared && Math.abs(heroZ - ob.stopZ) < 2.2) {
         foundOb = ob.idx;
         if (activeObstacle !== ob.idx) {
           activeObstacle = ob.idx;
+          storyPhase = 'puzzle';
+          targetZ = ob.stopZ;
           const qClips = getObstacleQuestionClips(ob);
           renderPuzzleHud(ob);
           setTimeout(() => {
             if (!destroyed && activeObstacle === ob.idx && !ob.cleared) {
-              showSpeaker(q.heroIdle, 6500);
+              showSpeaker(q.heroIdle, 10000);
               speak('', { enabled: state.settings.speechEnabled, clipIds: qClips });
             }
-          }, 450);
+          }, 350);
         }
         break;
       }
